@@ -167,7 +167,11 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
             out.unavailable.append(Unavailable(command="failed_units", reason=fu.error))
         j = ex.run("journal_pid1_1h")
         if j.ok:
-            out.restarts_last_hour = {safe_name(u, 80): n for u, n in parsers.parse_restarts(j.stdout).items()}
+            for i, (u, n) in enumerate(parsers.parse_restarts(j.stdout).items(), 1):
+                key = safe_name(u, 80)
+                if key in out.restarts_last_hour:  # two distinct units sanitised to the same text: keep both
+                    key = f"{key} (#{i})"
+                out.restarts_last_hour[key] = n
             for u, n in sorted(out.restarts_last_hour.items(), key=lambda x: -x[1]):
                 if n >= RESTART_WARN:
                     out.findings.append(Finding(

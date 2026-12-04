@@ -181,3 +181,27 @@ def test_error_text_from_host_is_sanitised():
             return (await c.call_tool("disk_pressure", {})).structured_content
     reasons = " ".join(u["reason"] for u in anyio.run(go)["unavailable"])
     assert "hunter2" not in reasons and "‮" not in reasons
+
+
+class Pid1Executor:
+    def __init__(self, text):
+        self.text = text
+
+    def run(self, key):
+        from linux_health_mcp.commands import argv_for
+        from linux_health_mcp.executor import CommandResult
+        argv_for(key)
+        return CommandResult(key, True, self.text if key == "journal_pid1_1h" else "")
+
+
+def test_units_that_sanitise_alike_do_not_hide_each_other():
+    t = ("2026 h systemd[1]: a‮b.service: Scheduled restart job, restart counter is at 12.\n"
+         "2026 h systemd[1]: a⁦b.service: Scheduled restart job, restart counter is at 1.\n")
+    import anyio
+
+    async def go():
+        async with Client(build_server(Pid1Executor(t)), raise_exceptions=True) as c:
+            return (await c.call_tool("service_health", {})).structured_content
+    data = anyio.run(go)
+    assert sorted(data["restarts_last_hour"].values()) == [1, 12]
+    assert any("12 times" in f["summary"] for f in data["findings"])
