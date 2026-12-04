@@ -75,3 +75,21 @@ def test_parser_keeps_full_line_so_secret_at_200_chars_is_redacted():
     msg = "y" * 185 + " " + "T" * 40
     _, _, samples = parse_journal_errors(f"2026-12-05T10:00:00+00:00 h app[1]: {msg}\n")
     assert "TTT" not in safe_excerpt(samples["app"], limit=400)
+
+
+@pytest.mark.parametrize("ch", ["️", "\U000E0100", "ᅟ", "ㅤ", "ﾠ", "⠀", "́", " ", "　"])
+def test_blank_rendering_and_combining_characters_stripped(ch):
+    assert ch not in safe_excerpt(f"a{ch}b")
+
+
+@pytest.mark.parametrize("line,secret", [
+    (r'password="abc\"def ghi"', "ghi"),
+    ("password='unterminated value continues", "continues"),
+    ('{"token": "x", "next": "leak?"}', "leak"),
+])
+def test_rest_of_line_redacted_after_secret_key(line, secret):
+    assert secret not in safe_excerpt(line)
+
+
+def test_normal_text_survives():
+    assert safe_excerpt("disk /var 91% used, retry=3") == "disk /var 91% used, retry=3"

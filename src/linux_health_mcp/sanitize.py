@@ -9,12 +9,17 @@ import unicodedata
 
 _IDENT = re.compile(r"[^A-Za-z0-9_.@-]")
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f​-‏‪-‮⁦-⁩]")
-_DROP_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"}  # controls, format (bidi, zero-width, TAG chars), private, unassigned
+# ALLOWLIST: visible letters, digits, punctuation, symbols and the plain space only. Everything else (controls, bidi/
+# zero-width/TAG format chars, combining marks incl. variation selectors, private use, unassigned, line/para separators,
+# non-standard spaces) becomes a space. Plus visible-category characters that render blank:
+_KEEP_PREFIXES = ("L", "N", "P", "S")
+_BLANK_LOOKALIKES = {"\u115f", "\u1160", "\u3164", "\uffa0", "\u2800", "\u2062", "\u2063", "\u2064"}
 _KEYS = r"password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key"
 _SECRETS = [
     # key=value / key: value / "key": "value" / 'key'='value with spaces'
-    (re.compile(r"""(?i)(["']?\b(?:""" + _KEYS + r""")\b["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)"""), r"\1[REDACTED]"),
-    (re.compile(r"(?i)\b(authorization|bearer)\s*[:=]?\s*\S+(\s+\S+)?"), r"\1 [REDACTED]"),
+    # after a secret key, redact the WHOLE rest of the line: no quote/escape parsing to get wrong.
+    (re.compile(r"""(?i)(["']?\b(?:""" + _KEYS + r""")\b["']?\s*[=:]\s*).*$"""), r"\1[REDACTED]"),
+    (re.compile(r"(?i)\b(authorization|bearer)\b.*$"), r"\1 [REDACTED]"),
     (re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b"), "[REDACTED_AWS_KEY]"),
     (re.compile(r"://[^/\s:@]+:[^/\s@]+@"), "://[REDACTED]@"),
     (re.compile(r"\b[A-Za-z0-9+/_-]{32,}={0,2}"), "[REDACTED_LONG_TOKEN]"),
@@ -28,7 +33,10 @@ def safe_identifier(s: str) -> str:
 
 def _strip_invisible(s: str) -> str:
     s = unicodedata.normalize("NFKC", s)
-    return "".join(" " if unicodedata.category(ch) in _DROP_CATEGORIES else ch for ch in s)
+    return "".join(
+        ch if (ch == " " or unicodedata.category(ch).startswith(_KEEP_PREFIXES)) and ch not in _BLANK_LOOKALIKES else " "
+        for ch in s
+    )
 
 
 def safe_excerpt(s: str, limit: int = 160) -> str:
