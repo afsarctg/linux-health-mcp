@@ -16,7 +16,7 @@ Gate (--gate): exit 1 if recall drops below the baseline or critical false alarm
 Usage:
   uv run python evals/run_evals.py --runs 1                 # run + print table + save results
   uv run python evals/run_evals.py --runs 1 --gate          # also compare with evals/baseline.json
-  uv run python evals/run_evals.py --save-baseline          # after reviewing a run, make it the baseline
+  uv run python evals/run_evals.py --save-baseline <file>   # after REVIEWING that run, make it the baseline
 """
 
 from __future__ import annotations
@@ -117,14 +117,19 @@ def main() -> int:
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--gate", action="store_true")
-    ap.add_argument("--save-baseline", action="store_true", help="copy the latest results summary to baseline.json")
+    ap.add_argument("--save-baseline", metavar="RESULTS_FILE",
+                    help="make this REVIEWED results file (name in evals/results/) the baseline; never implicit")
     ap.add_argument("--scenario", action="append", help="limit to these scenarios")
     a = ap.parse_args()
     RESULTS.mkdir(parents=True, exist_ok=True)
 
     if a.save_baseline:
-        latest = max(RESULTS.glob("*.json"))
+        latest = RESULTS / Path(a.save_baseline).name
         data = json.loads(latest.read_text())
+        s = data["summary"]
+        if s["agent_errors"] or s["wrongly_healthy"] or s["runs"] < 6:
+            print(f"refusing: {latest.name} has errors/wrongly-healthy runs or too few runs ({s})")
+            return 1
         BASELINE.write_text(json.dumps({"from": latest.name, "model": data["model"], **data["summary"]}, indent=2) + "\n")
         print(f"baseline <- {latest.name}: {data['summary']}")
         return 0

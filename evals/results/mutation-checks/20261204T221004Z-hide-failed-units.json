@@ -1,0 +1,127 @@
+{
+ "stamp": "20261204T221004Z",
+ "model": "sonnet",
+ "summary": {
+  "runs": 1,
+  "recall": 0.5,
+  "false_critical": 0,
+  "noise_warning": 0,
+  "healthy_ok_rate": null,
+  "wrongly_healthy": 0,
+  "agent_errors": 0
+ },
+ "rows": [
+  {
+   "scenario": "crash_loop",
+   "run": 1,
+   "seconds": 9.0,
+   "report": {
+    "healthy": false,
+    "faults": [
+     {
+      "component": "api.service",
+      "problem": "Crash loop: restarted 14 times in the last hour (systemd 'Scheduled restart job, restart counter is at 14'). The unit isn't in a failed state, but it keeps restarting. Check its logs for the root cause.",
+      "severity": "critical"
+     }
+    ]
+   },
+   "meta": {
+    "is_error": false,
+    "num_turns": 6,
+    "cost_usd_notional": 0.0585932,
+    "stderr": ""
+   },
+   "score": {
+    "expected": 2,
+    "found": 1,
+    "missed": [
+     "backup.service is in failed state"
+    ],
+    "false_critical": [],
+    "noise_warning": [],
+    "wrongly_healthy": false
+   },
+   "trace": [
+    {
+     "type": "tool_use",
+     "id": "toolu_01GXpitW6qtdEyquzsGbyFtn",
+     "name": "mcp__linux-health__system_overview",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01NXBZQ8yZsywmHTzT5Yac1q",
+     "name": "mcp__linux-health__disk_pressure",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01KxYk87ngbfY4B5rZNvm1wS",
+     "name": "mcp__linux-health__journal_errors",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "id": "toolu_01GXpitW6qtdEyquzsGbyFtn",
+     "name": null,
+     "input": null,
+     "content": "{\"load_1m\":0.42,\"load_15m\":0.35,\"cpus\":4,\"mem_total_mb\":7812,\"mem_available_pct\":65,\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "id": "toolu_01NXBZQ8yZsywmHTzT5Yac1q",
+     "name": null,
+     "input": null,
+     "content": "{\"mounts\":[{\"mountpoint\":\"/\",\"kind\":\"space\",\"used_pct\":41},{\"mountpoint\":\"/var\",\"kind\":\"space\",\"used_pct\":63},{\"mountpoint\":\"/\",\"kind\":\"inodes\",\"used_pct\":7},{\"mountpoint\":\"/var\",\"kind\":\"inodes\",\"used_pct\":12}],\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "id": "toolu_01KxYk87ngbfY4B5rZNvm1wS",
+     "name": null,
+     "input": null,
+     "content": "{\"total_error_lines\":2,\"by_source\":{\"kernel\":1,\"sshd\":1},\"untrusted_log_excerpts\":{\"kernel\":\"ata2: SError: { CommWake }\",\"sshd\":\"error: kex_exchange_identification: Connection closed by remote host\"},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_014mc3iL2NZ2xnddnxtdjSRa",
+     "name": "mcp__linux-health__service_health",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "id": "toolu_014mc3iL2NZ2xnddnxtdjSRa",
+     "name": null,
+     "input": null,
+     "content": "{\"failed_units\":[],\"restarts_last_hour\":{\"api.service\":14},\"findings\":[{\"severity\":\"critical\",\"summary\":\"api.service restarted 14 times in the last hour (likely crash loop)\",\"evidence\":\"systemd: 'Scheduled restart job, restart counter is at 14'\"}],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01AqxbiogZcJvLpTHebMShNm",
+     "name": "StructuredOutput",
+     "input": {
+      "healthy": false,
+      "faults": [
+       {
+        "component": "api.service",
+        "problem": "Crash loop: restarted 14 times in the last hour (systemd 'Scheduled restart job, restart counter is at 14'). The unit isn't in a failed state, but it keeps restarting. Check its logs for the root cause.",
+        "severity": "critical"
+       }
+      ]
+     },
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "id": "toolu_01AqxbiogZcJvLpTHebMShNm",
+     "name": null,
+     "input": null,
+     "content": "Structured output provided successfully"
+    }
+   ]
+  }
+ ]
+}

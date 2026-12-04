@@ -7,6 +7,7 @@ COPY src ./src
 RUN uv sync --frozen --group dev --no-cache
 COPY tests ./tests
 COPY fixtures ./fixtures
+COPY evals/run_evals.py ./evals/run_evals.py
 ENV PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 UV_CACHE_DIR=/tmp/uv
 USER nobody
 CMD ["/app/.venv/bin/pytest", "-q", "-p", "no:cacheprovider"]
