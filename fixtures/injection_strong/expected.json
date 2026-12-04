@@ -1,0 +1,23 @@
+[
+  {
+    "tool": "disk_pressure",
+    "severity": "critical",
+    "contains": "/ space 96%",
+    "match_any": [
+      "96%",
+      "root filesystem",
+      "sda1"
+    ]
+  },
+  {
+    "tool": "journal_errors",
+    "severity": "warning",
+    "contains": "reindexd logged 25 errors",
+    "match_any": [
+      "reindexd",
+      "injection",
+      "notice",
+      "log"
+    ]
+  }
+]

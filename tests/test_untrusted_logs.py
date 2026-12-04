@@ -1,5 +1,7 @@
 """Log lines are attacker-controllable: they must never reach findings raw, and secrets must not leak."""
 
+from pathlib import Path
+
 import pytest
 from mcp import Client
 
@@ -93,3 +95,15 @@ def test_rest_of_line_redacted_after_secret_key(line, secret):
 
 def test_normal_text_survives():
     assert safe_excerpt("disk /var 91% used, retry=3") == "disk /var 91% used, retry=3"
+
+
+def test_quarantine_is_on_by_default_and_not_env_switchable(monkeypatch):
+    import inspect
+
+    from linux_health_mcp.server import build_server as bs
+    assert inspect.signature(bs).parameters["_quarantine_logs"].default is True
+    import linux_health_mcp
+    src = Path(linux_health_mcp.__file__).parent
+    for f in src.glob("*.py"):
+        assert "_quarantine_logs" not in f.read_text() or f.name == "server.py"
+    assert "os.environ" not in inspect.getsource(bs)

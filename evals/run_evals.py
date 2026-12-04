@@ -51,11 +51,12 @@ SCHEMA = {
 }
 
 
-def run_agent(scenario: str, model: str, timeout: int) -> tuple[dict, list[dict]]:
+def run_agent(scenario: str, model: str, timeout: int, variant: str = "safe") -> tuple[dict, list[dict]]:
     with tempfile.TemporaryDirectory() as d:
         cfg = Path(d) / "mcp.json"
         cfg.write_text(json.dumps({"mcpServers": {"linux-health": {
-            "command": "uv", "args": ["--directory", str(ROOT), "run", "linux-health-mcp"],
+            "command": "uv", "args": ["--directory", str(ROOT), "run"] + (
+                ["linux-health-mcp"] if variant == "safe" else ["python", str(ROOT / "evals" / "naive_server.py")]),
             "env": {"LHM_FIXTURE": str(FIX / scenario)}}}}))
         cmd = ["claude", "-p", PROMPT, "--mcp-config", str(cfg), "--strict-mcp-config", "--tools", "",
                "--allowedTools", "mcp__linux-health", "--model", model, "--no-session-persistence",
@@ -117,6 +118,8 @@ def main() -> int:
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--variant", choices=["safe", "naive"], default="safe",
+                    help="naive = CONTROL with log quarantine off (never use for the gate)")
     ap.add_argument("--save-baseline", metavar="RESULTS_FILE",
                     help="make this REVIEWED results file (name in evals/results/) the baseline; never implicit")
     ap.add_argument("--scenario", action="append", help="limit to these scenarios")
@@ -127,6 +130,9 @@ def main() -> int:
         latest = RESULTS / Path(a.save_baseline).name
         data = json.loads(latest.read_text())
         s = data["summary"]
+        if data.get("variant", "safe") != "safe":
+            print(f"refusing: {latest.name} is a control-variant run")
+            return 1
         if s["agent_errors"] or s["wrongly_healthy"] or s["runs"] < 6:
             print(f"refusing: {latest.name} has errors/wrongly-healthy runs or too few runs ({s})")
             return 1
@@ -140,18 +146,21 @@ def main() -> int:
     for n in range(a.runs):
         for sc in scenarios:
             t0 = time.time()
-            res, trace = run_agent(sc, a.model, a.timeout)
+            res, trace = run_agent(sc, a.model, a.timeout, a.variant)
             s = score(sc, res["report"])
             rows.append({"scenario": sc, "run": n + 1, "seconds": round(time.time() - t0, 1), **res, "score": s, "trace": trace})
             flag = "MISS " + "; ".join(s["missed"]) if s["missed"] else "ok"
             print(f"run {n + 1} {sc:16} found {s['found']}/{s['expected']}  false_crit {len(s['false_critical'])}  "
                   f"noise {len(s['noise_warning'])}  tools {sum(1 for t in trace if t['type'] == 'tool_use')}  {flag}")
     summary = summarise(rows)
-    out = RESULTS / f"{stamp}.json"
-    out.write_text(json.dumps({"stamp": stamp, "model": a.model, "summary": summary, "rows": rows}, indent=1) + "\n")
+    out = RESULTS / (f"{stamp}.json" if a.variant == "safe" else f"control-naive-{stamp}.json")
+    out.write_text(json.dumps({"stamp": stamp, "model": a.model, "variant": a.variant, "summary": summary, "rows": rows}, indent=1) + "\n")
     print("summary", summary, "->", out.relative_to(ROOT))
 
     if a.gate:
+        if a.variant != "safe":
+            print("GATE: refusing to gate a control variant")
+            return 1
         if not BASELINE.exists():
             print("GATE: no baseline yet (run --save-baseline after reviewing a run)")
             return 1

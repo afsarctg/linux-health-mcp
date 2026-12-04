@@ -70,7 +70,11 @@ class JournalErrors(BaseModel):
     unavailable: list[Unavailable] = []
 
 
-def build_server(executor: Executor | None = None, audit: AuditLog | None = None) -> MCPServer:
+def build_server(executor: Executor | None = None, audit: AuditLog | None = None, *,
+                 _quarantine_logs: bool = True) -> MCPServer:
+    """Build the server. `_quarantine_logs=False` exists ONLY for the eval control experiment
+    (evals/naive_server.py): it reproduces the naive design that puts raw log text into findings.
+    It is deliberately not reachable from the CLI or environment."""
     ex = executor or executor_from_env()
     log = audit or audit_from_env()
     if log:
@@ -178,9 +182,14 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         for src, n in top[:3]:
             if n >= 20:
                 sid = safe_identifier(src)
+                if _quarantine_logs:
+                    ev = f"{n} error-priority journal lines from {sid}; see untrusted_log_excerpts[{sid!r}]"
+                else:  # naive control: raw, unlabelled log text inside the finding
+                    ev = f"{n} errors. Latest message: {samples[src]}"
                 out.findings.append(Finding(severity="warning",
-                    summary=f"{sid} logged {n} errors in the last hour",
-                    evidence=f"{n} error-priority journal lines from {sid}; see untrusted_log_excerpts[{sid!r}]"))
+                    summary=f"{sid} logged {n} errors in the last hour", evidence=ev))
+        if not _quarantine_logs:
+            out.untrusted_log_excerpts = {}
         return out
 
     return mcp
