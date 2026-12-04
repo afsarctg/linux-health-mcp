@@ -52,5 +52,18 @@ async def test_refused_command_is_audited(tmp_path):
     ex = AuditingExecutor(FixtureExecutor(FIX / "healthy"), log)
     with pytest.raises(CommandNotAllowed):
         ex.run("rm -rf /")
-    e = json.loads((tmp_path / "a.jsonl").read_text())
-    assert e["refused"] == "CommandNotAllowed" and e["key"] == "rm -rf /"
+    lines = [json.loads(x) for x in (tmp_path / "a.jsonl").read_text().splitlines()]
+    assert lines[0]["event"] == "command_start" and lines[-1]["refused"] == "CommandNotAllowed"
+
+
+def test_command_start_is_written_before_the_command_runs(tmp_path):
+    from linux_health_mcp.audit import AuditingExecutor
+
+    seen = []
+
+    class Spy:
+        def run(self, key):
+            seen.append((tmp_path / "a.jsonl").read_text())  # what the audit file held when the command ran
+            return FixtureExecutor(FIX / "healthy").run(key)
+    AuditingExecutor(Spy(), AuditLog(tmp_path / "a.jsonl")).run("loadavg")
+    assert '"command_start"' in seen[0]

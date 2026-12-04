@@ -9,7 +9,13 @@ WRITE_SUBCOMMANDS = {"start", "stop", "restart", "enable", "disable", "mask", "k
 
 
 @pytest.mark.parametrize("key", FORBIDDEN)
-def test_unknown_keys_refused_by_both_executors(key, tmp_path):
+def test_unknown_keys_refused_by_both_executors(key, tmp_path, monkeypatch):
+    # U1: never let a destructive-looking key reach a real process, even if the gate were broken
+    import subprocess
+
+    def boom(*a, **k):
+        raise AssertionError(f"subprocess.run reached with {a!r}")
+    monkeypatch.setattr(subprocess, "run", boom)
     with pytest.raises(CommandNotAllowed):
         LocalExecutor().run(key)
     with pytest.raises(CommandNotAllowed):
@@ -24,6 +30,8 @@ def test_allowlist_is_read_only():
 
 
 def test_allowlist_cannot_be_mutated_at_runtime():
+    import linux_health_mcp.commands as c
+    assert not any(isinstance(v, dict) for k, v in vars(c).items() if not k.startswith("__"))  # no mutable dict behind the view
     with pytest.raises(TypeError):
         COMMANDS["evil"] = ("rm", "-rf", "/")  # type: ignore[index]
     with pytest.raises(CommandNotAllowed):

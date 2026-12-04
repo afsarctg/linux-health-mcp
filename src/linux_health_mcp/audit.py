@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .executor import CommandResult, Executor
+from .sanitize import safe_excerpt
 
 _current_call: contextvars.ContextVar[str | None] = contextvars.ContextVar("lhm_call", default=None)
 
@@ -50,15 +51,17 @@ class AuditingExecutor:
         self.inner, self.log = inner, log
 
     def run(self, key: str) -> CommandResult:
+        # record BEFORE running: if the audit log can't be written, nothing runs (fail closed)
+        self.log.write({"event": "command_start", "call_id": _current_call.get(), "key": key})
         t0 = time.monotonic()
         try:
             r = self.inner.run(key)
         except Exception as e:
             self.log.write({"event": "command", "call_id": _current_call.get(), "key": key,
-                            "refused": type(e).__name__, "detail": str(e)[:200]})
+                            "refused": type(e).__name__, "detail": safe_excerpt(str(e), 200)})
             raise
         self.log.write({"event": "command", "call_id": _current_call.get(), "key": key, "ok": r.ok,
-                        "stdout_bytes": len(r.stdout), "error": r.error[:200],
+                        "stdout_bytes": len(r.stdout), "error": safe_excerpt(r.error, 200),
                         "ms": round((time.monotonic() - t0) * 1000, 1)})
         return r
 

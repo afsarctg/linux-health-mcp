@@ -7,7 +7,7 @@ code change that is reviewed, never a runtime parameter.
 
 from types import MappingProxyType
 
-_COMMANDS: dict[str, tuple[str, ...]] = {
+COMMANDS = MappingProxyType({
     "loadavg": ("cat", "/proc/loadavg"),
     "meminfo": ("cat", "/proc/meminfo"),
     "nproc": ("nproc",),
@@ -17,9 +17,7 @@ _COMMANDS: dict[str, tuple[str, ...]] = {
     # systemd (PID 1) messages: "Scheduled restart job, restart counter is at N" reveals crash loops.
     "journal_pid1_1h": ("journalctl", "_PID=1", "--since", "-1h", "--no-pager", "-o", "short-iso", "-n", "2000"),
     "journal_errors_1h": ("journalctl", "-p", "err", "--since", "-1h", "--no-pager", "-o", "short-iso", "-n", "500"),
-}
-
-COMMANDS = MappingProxyType(_COMMANDS)
+})  # no named mutable dict behind the read-only view
 
 
 class CommandNotAllowed(Exception):
