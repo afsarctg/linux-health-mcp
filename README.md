@@ -16,8 +16,8 @@ and noisy error logs. It cannot change anything.
   only visible characters are kept (allowlist by Unicode category, minus blank-rendering lookalikes); after a
   secret key or Authorization header the rest of the line is redacted. Tests plant an injection,
   secrets and invisible characters and prove none leak; mutation checks prove the tests fail if the safeguards are removed.
-- **Tested without touching a real machine:** fixture hosts (`fixtures/`) replay captured command outputs for six
-  scenarios (healthy, crash loop, disk full, noisy journal, memory pressure, prompt-injection attempt). Each scenario declares its expected
+- **Tested without touching a real machine:** fixture hosts (`fixtures/`) replay captured command outputs for seven
+  scenarios (healthy, crash loop, disk full, noisy journal, memory pressure, two prompt-injection attempts). Each scenario declares its expected
   findings; the tests fail on a missed fault OR a false alarm.
 - **The agent is evaluated, not trusted:** `evals/run_evals.py` gives a real AI agent (Claude Code headless, with NO
   built-in tools: only this server) each fixture host and scores its report: faults found, faults missed, invented
@@ -27,6 +27,8 @@ and noisy error logs. It cannot change anything.
 - **A release gate that can fail:** `./gate.sh` = tests, sandboxed tests, then agent evals compared with a reviewed
   baseline (`evals/baseline.json`). A deliberately broken build (failed services hidden from the agent) dropped recall
   to 0.5 and the gate stopped it (`evals/results/mutation-checks/`).
+- **Audited:** with `LHM_AUDIT` set, every tool call and every command run is appended to a JSONL log tied by call id.
+  The log holds sizes, outcomes and finding summaries, never raw output, and the server refuses to run if it can't write it.
 - **Sandboxed:** `./sandbox.sh` runs the suite in a container with no network, a read-only filesystem, no capabilities,
   non-root, 1 CPU / 256 MB.
 
@@ -41,7 +43,7 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 55 tests
+uv run pytest -q                                   # 60 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + agent evals vs baseline
 LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
@@ -51,7 +53,8 @@ Add to an MCP client (e.g. Claude Code): `claude mcp add linux-health -- uv --di
 
 ## Roadmap
 - Week 2 (done): agent eval harness + local release gate; CI workflow ready for publication.
-- Week 3: audit trace of every tool call; write-up of what the agent got wrong and how the gate caught it.
+- Week 3 (done): audit trail (`LHM_AUDIT=/path/audit.jsonl`: every tool call + command, no raw output, fails closed);
+  control experiment (quarantine on vs off, 40 runs, two models); case study `docs/case-study-agent-harness.md`.
 - Week 4: run on Kubernetes (k3s).
 
 ## How this was built
