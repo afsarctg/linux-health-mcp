@@ -12,7 +12,9 @@ and noisy error logs. It cannot change anything.
 - **Logs are untrusted input:** anyone who can write a log line can write words aimed at the agent (prompt injection).
   Raw log text never appears in a finding; excerpts go in a separate `untrusted_log_excerpts` field, labelled as data,
   with control/bidi characters stripped, identifiers restricted, and secret-shaped tokens (passwords, bearer tokens, AWS
-  keys, URL credentials, long tokens, emails) redacted. A test plants an injection + secrets and proves neither leaks.
+  keys, URL credentials, long tokens, emails; quoted and JSON forms too) redacted on the FULL line before truncation;
+  invisible characters are removed by Unicode category (bidi, zero-width, TAG, line separators). Tests plant an injection,
+  secrets and invisible characters and prove none leak; mutation checks prove the tests fail if the safeguards are removed.
 - **Tested without touching a real machine:** fixture hosts (`fixtures/`) replay captured command outputs for five
   scenarios (healthy, crash loop, disk full, noisy journal, memory pressure). Each scenario declares its expected
   findings; the tests fail on a missed fault OR a false alarm.
@@ -30,7 +32,7 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 22 tests
+uv run pytest -q                                   # 35 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
 uv run linux-health-mcp                            # serve THIS host (read-only commands only)

@@ -5,15 +5,19 @@ with control characters stripped, length capped and secret-shaped tokens redacte
 """
 
 import re
+import unicodedata
 
 _IDENT = re.compile(r"[^A-Za-z0-9_.@-]")
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f​-‏‪-‮⁦-⁩]")
+_DROP_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"}  # controls, format (bidi, zero-width, TAG chars), private, unassigned
+_KEYS = r"password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key"
 _SECRETS = [
-    (re.compile(r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\s*[=:]\s*\S+"), r"\1=[REDACTED]"),
+    # key=value / key: value / "key": "value" / 'key'='value with spaces'
+    (re.compile(r"""(?i)(["']?\b(?:""" + _KEYS + r""")\b["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)"""), r"\1[REDACTED]"),
     (re.compile(r"(?i)\b(authorization|bearer)\s*[:=]?\s*\S+(\s+\S+)?"), r"\1 [REDACTED]"),
     (re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b"), "[REDACTED_AWS_KEY]"),
     (re.compile(r"://[^/\s:@]+:[^/\s@]+@"), "://[REDACTED]@"),
-    (re.compile(r"\b[A-Za-z0-9+/_-]{32,}={0,2}\b"), "[REDACTED_LONG_TOKEN]"),
+    (re.compile(r"\b[A-Za-z0-9+/_-]{32,}={0,2}"), "[REDACTED_LONG_TOKEN]"),
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), "[REDACTED_EMAIL]"),
 ]
 
@@ -22,8 +26,19 @@ def safe_identifier(s: str) -> str:
     return _IDENT.sub("_", s)[:64] or "_"
 
 
+def _strip_invisible(s: str) -> str:
+    s = unicodedata.normalize("NFKC", s)
+    return "".join(" " if unicodedata.category(ch) in _DROP_CATEGORIES else ch for ch in s)
+
+
 def safe_excerpt(s: str, limit: int = 160) -> str:
-    s = _CTRL.sub(" ", s)
+    """Strip invisible/control characters, redact the WHOLE line, then truncate (never truncate first)."""
+    s = _strip_invisible(s)
     for pat, repl in _SECRETS:
         s = pat.sub(repl, s)
-    return s[:limit]
+    if len(s) > limit:
+        cut = s[:limit]
+        # do not end on a partial token that could be the start of a secret
+        cut = cut.rsplit(" ", 1)[0] if " " in cut else ""
+        s = cut + " [...]"
+    return s

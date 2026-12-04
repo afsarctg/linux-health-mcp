@@ -45,3 +45,33 @@ def test_sanitizers():
     assert safe_identifier("evil‮;rm -rf") == "evil__rm_-rf"
     assert "[REDACTED]" in safe_excerpt("db url postgres://u:p4ss@host/db")
     assert len(safe_excerpt("x" * 999)) <= 160
+
+
+@pytest.mark.parametrize("line,secret", [
+    ('{"password": "s3cr3t value"}', "s3cr3t"),
+    ("password = 'with spaces here'", "spaces"),
+    ('client_secret:"zzTopSecret"', "zzTopSecret"),
+    ("TOKEN=abc123", "abc123"),
+])
+def test_quoted_and_json_secrets_redacted(line, secret):
+    assert secret not in safe_excerpt(line)
+
+
+@pytest.mark.parametrize("ch", ["\U000E0049", "\u2028", "\u2029", "\u202e", "\u200b", "\ufeff", "\U000F0000"])
+def test_invisible_and_tag_characters_stripped(ch):
+    assert ch not in safe_excerpt(f"a{ch}b")
+
+
+def test_redact_before_truncate_leaves_no_partial_secret():
+    line = "x " * 70 + "password=" + "Q" * 40
+    out = safe_excerpt(line)
+    assert "QQQ" not in out and len(out) <= 170
+
+
+def test_parser_keeps_full_line_so_secret_at_200_chars_is_redacted():
+    from linux_health_mcp.parsers import parse_journal_errors
+    # a 40-char token straddling the old 200-char cut: truncating first left a 14-char fragment below the
+    # 32-char long-token rule, so it leaked. Full line -> whole token redacted.
+    msg = "y" * 185 + " " + "T" * 40
+    _, _, samples = parse_journal_errors(f"2026-12-05T10:00:00+00:00 h app[1]: {msg}\n")
+    assert "TTT" not in safe_excerpt(samples["app"], limit=400)

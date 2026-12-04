@@ -82,5 +82,5 @@ def parse_journal_errors(text: str) -> tuple[int, Counter[str], dict[str, str]]:
         total += 1
         ident = m.group("ident")
         counts[ident] += 1
-        sample.setdefault(ident, m.group("msg")[:200])
+        sample.setdefault(ident, m.group("msg")[:4000])  # full line; sanitiser redacts THEN truncates
     return total, counts, sample
