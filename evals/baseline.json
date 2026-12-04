@@ -1,0 +1,11 @@
+{
+  "from": "20261204T220713Z.json",
+  "model": "sonnet",
+  "runs": 18,
+  "recall": 1.0,
+  "false_critical": 0,
+  "noise_warning": 0,
+  "healthy_ok_rate": 1.0,
+  "wrongly_healthy": 0,
+  "agent_errors": 0
+}
