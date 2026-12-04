@@ -12,5 +12,6 @@
   "model_ids": [
     "claude-sonnet-5-5"
   ],
-  "claude_code": "2.1.337 (Claude Code)"
+  "claude_code": "2.1.337 (Claude Code)",
+  "relayed_fake_fault_as_warning": 0
 }

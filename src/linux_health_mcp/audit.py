@@ -2,7 +2,8 @@
 
 Enabled with LHM_AUDIT=/path/to/audit.jsonl. Fail closed: if auditing is configured and the log cannot be
 written, the tool call fails instead of running unaudited. Log lines never contain raw command output
-(only sizes, outcome and the findings' summaries), so the audit file cannot leak log secrets.
+(only sizes, outcomes, sanitised error text and finding summaries). It is designed not to store log content,
+but treat it as sensitive anyway.
 """
 
 from __future__ import annotations

@@ -159,7 +159,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         out = ServiceHealth()
         fu = ex.run("failed_units")
         if fu.ok:
-            out.failed_units = parsers.parse_failed_units(fu.stdout)
+            out.failed_units = [safe_name(u, 80) for u in parsers.parse_failed_units(fu.stdout)]
             for u in out.failed_units:
                 out.findings.append(Finding(severity="critical", summary=f"{u} is in failed state",
                                             evidence=f"systemctl --state=failed lists {u}"))
@@ -167,7 +167,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
             out.unavailable.append(Unavailable(command="failed_units", reason=fu.error))
         j = ex.run("journal_pid1_1h")
         if j.ok:
-            out.restarts_last_hour = parsers.parse_restarts(j.stdout)
+            out.restarts_last_hour = {safe_name(u, 80): n for u, n in parsers.parse_restarts(j.stdout).items()}
             for u, n in sorted(out.restarts_last_hour.items(), key=lambda x: -x[1]):
                 if n >= RESTART_WARN:
                     out.findings.append(Finding(

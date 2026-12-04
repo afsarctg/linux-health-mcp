@@ -1,7 +1,7 @@
 """Executors run an allowlisted command by key and return its stdout.
 
 - LocalExecutor: runs the fixed argv with subprocess (no shell, timeout, minimal env).
-- FixtureExecutor: replays captured outputs from fixtures/<scenario>/<key>.txt, so tests and
+- FixtureExecutor: replays fixture outputs (generated in real Ubuntu formats) from fixtures/<scenario>/<key>.txt, so tests and
   evals never touch a live machine.
 Both refuse unknown keys before doing anything (fail closed).
 """

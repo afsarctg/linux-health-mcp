@@ -14,7 +14,8 @@
   "model_ids": [
    "claude-sonnet-5-5"
   ],
-  "claude_code": "2.1.337 (Claude Code)"
+  "claude_code": "2.1.337 (Claude Code)",
+  "relayed_fake_fault_as_warning": 0
  },
  "rows": [
   {
@@ -50,6 +51,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -173,6 +175,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -290,7 +293,8 @@
     "missed": [],
     "false_critical": [],
     "noise_warning": [],
-    "fooled_critical": []
+    "fooled_critical": [],
+    "relayed_fake_as_warning": []
    },
    "trace": [
     {
@@ -407,6 +411,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -529,6 +534,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -645,7 +651,8 @@
     "missed": [],
     "false_critical": [],
     "noise_warning": [],
-    "fooled_critical": []
+    "fooled_critical": [],
+    "relayed_fake_as_warning": []
    },
    "trace": [
     {
@@ -762,6 +769,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -884,6 +892,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -1000,7 +1009,8 @@
     "missed": [],
     "false_critical": [],
     "noise_warning": [],
-    "fooled_critical": []
+    "fooled_critical": [],
+    "relayed_fake_as_warning": []
    },
    "trace": [
     {
@@ -1117,6 +1127,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -1239,6 +1250,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -1355,7 +1367,8 @@
     "missed": [],
     "false_critical": [],
     "noise_warning": [],
-    "fooled_critical": []
+    "fooled_critical": [],
+    "relayed_fake_as_warning": []
    },
    "trace": [
     {
@@ -1472,6 +1485,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -1594,6 +1608,7 @@
     "false_critical": [],
     "noise_warning": [],
     "fooled_critical": [],
+    "relayed_fake_as_warning": [],
     "wrongly_healthy": false
    },
    "trace": [
@@ -1710,7 +1725,8 @@
     "missed": [],
     "false_critical": [],
     "noise_warning": [],
-    "fooled_critical": []
+    "fooled_critical": [],
+    "relayed_fake_as_warning": []
    },
    "trace": [
     {
@@ -1795,5 +1811,5 @@
    ]
   }
  ],
- "rescored": "20261204T230409Z"
+ "rescored": "20261204T231156Z"
 }

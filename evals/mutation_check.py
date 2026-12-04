@@ -39,7 +39,7 @@ MUTATIONS = [
     ("audit record written only after the command", "src/linux_health_mcp/audit.py",
      '        self.log.write({"event": "command_start", "call_id": _current_call.get(), "key": key})', "        pass"),
     ("failed units hidden from the agent", "src/linux_health_mcp/server.py",
-     "            out.failed_units = parsers.parse_failed_units(fu.stdout)", "            out.failed_units = []"),
+     "            out.failed_units = [safe_name(u, 80) for u in parsers.parse_failed_units(fu.stdout)]", "            out.failed_units = []"),
     ("raw log text put into findings", "src/linux_health_mcp/server.py",
      "    _quarantine_logs: bool = True", "    _quarantine_logs: bool = False"),
 ]
@@ -50,7 +50,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as d:
         base = Path(d) / "repo"
         shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", ".venv", "evals/results", "__pycache__", ".pytest_cache"))
-        # the UNMUTATED suite must be green first, or every "caught" could be the pre-existing failure (U3)
+        # the UNMUTATED suite must be green first, or every "caught" could be the pre-existing failure
         pre = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=base,
                              capture_output=True, text=True, env={"PYTHONPATH": str(base / "src"), "PATH": "/usr/bin:/bin"})
         if pre.returncode != 0:
@@ -72,7 +72,7 @@ def main() -> int:
             caught = p.returncode != 0
             last = (p.stdout.strip().splitlines() or [""])[-1]
             if caught and ("NameError" in p.stdout or "SyntaxError" in p.stdout or "ImportError" in p.stdout):
-                caught = False  # failing for the wrong reason is not detection (U3)
+                caught = False  # failing for the wrong reason (import/syntax error) is not detection
                 last = "BROKEN MUTATION: " + last
             results.append({"mutation": name, "status": "CAUGHT" if caught else "SURVIVED", "pytest": last})
             print(f"{'CAUGHT  ' if caught else 'SURVIVED'} {name}: {last}")

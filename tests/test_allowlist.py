@@ -10,7 +10,7 @@ WRITE_SUBCOMMANDS = {"start", "stop", "restart", "enable", "disable", "mask", "k
 
 @pytest.mark.parametrize("key", FORBIDDEN)
 def test_unknown_keys_refused_by_both_executors(key, tmp_path, monkeypatch):
-    # U1: never let a destructive-looking key reach a real process, even if the gate were broken
+    # never let a destructive-looking key reach a real process, even if the gate were broken
     import subprocess
 
     def boom(*a, **k):

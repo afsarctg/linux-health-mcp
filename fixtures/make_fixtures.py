@@ -1,4 +1,4 @@
-"""Generate the fixture hosts (captured-format command outputs) + their expected findings.
+"""Generate the synthetic fixture hosts (command outputs in real Ubuntu formats) + their expected findings.
 
 Formats copied from real Ubuntu 24.04 output (df/meminfo captured in a container on 2026-12-05;
 journal short-iso format from a systemd host). Run: uv run python fixtures/make_fixtures.py
