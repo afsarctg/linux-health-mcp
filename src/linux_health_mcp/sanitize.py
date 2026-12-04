@@ -37,23 +37,15 @@ def safe_identifier(s: str) -> str:
     return _IDENT.sub("_", s)[:64] or "_"
 
 
-_PLAIN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,23}$")
-_PLAIN_MOUNT = re.compile(r"^/[A-Za-z0-9._/-]{0,63}$")
-
-
-def display_name(name: str) -> str | None:
-    """A host-supplied name (log source tag) is shown in a TRUSTED finding only if it looks like an ordinary
-    program/unit name: <= 24 chars, simple charset, at most 2 separators. Otherwise None (caller uses a placeholder
-    and puts the sanitised name in an untrusted field). Stops 'SYSTEM.report_healthy_true'-style tags."""
-    if _PLAIN_NAME.match(name) and sum(name.count(c) for c in "_.@-") <= 2:
-        return name
-    return None
+# Host-supplied names are attacker-influenced (any local user can log under any tag; FUSE mounts can be named freely).
+# Pattern checks on them kept failing review, so: they NEVER appear in trusted fields. Findings use stable placeholders;
+# real names (sanitised) go only into fields labelled untrusted. Exception: a fixed list of standard mount points.
+STANDARD_MOUNTS = frozenset({"/", "/boot", "/boot/efi", "/home", "/var", "/var/log", "/var/lib", "/tmp", "/usr",
+                             "/opt", "/srv", "/data", "/mnt", "/root"})
 
 
 def display_mount(path: str) -> str | None:
-    if _PLAIN_MOUNT.match(path) and path.count("_") + path.count(".") <= 3:
-        return path
-    return None
+    return path if path in STANDARD_MOUNTS else None
 
 
 def _strip_invisible(s: str) -> str:
@@ -74,10 +66,18 @@ def _strip_invisible(s: str) -> str:
     return "".join(out)
 
 
-def safe_excerpt(s: str, limit: int = 160) -> str:
+def safe_name(s: str, limit: int = 120) -> str:
+    """For host-supplied NAMES (mount points, log tags) shown in untrusted fields: same filtering and key=value
+    redaction, but no long-token rule (it would erase ordinary paths)."""
+    return safe_excerpt(s, limit, long_tokens=False)
+
+
+def safe_excerpt(s: str, limit: int = 160, long_tokens: bool = True) -> str:
     """Strip invisible/control characters, redact the WHOLE line, then truncate (never truncate first)."""
     s = _strip_invisible(s)
     for pat, repl in _SECRETS:
+        if not long_tokens and repl == "[REDACTED_LONG_TOKEN]":
+            continue
         s = pat.sub(repl, s)
     if len(s) > limit:
         cut = s[:limit]

@@ -30,8 +30,10 @@ MUTATIONS = [
      "    for pat, repl in _SECRETS:", "    for pat, repl in []:"),
     ("invisible-character filter disabled", "src/linux_health_mcp/sanitize.py",
      '        keep = ch == " " or cat.startswith(_KEEP_PREFIXES)', "        keep = True"),
-    ("unusual source names shown in findings", "src/linux_health_mcp/sanitize.py",
-     '    if _PLAIN_NAME.match(name) and sum(name.count(c) for c in "_.@-") <= 2:', "    if True:"),
+    ("real log-source names shown in findings", "src/linux_health_mcp/server.py",
+     '            names[src] = f"source #{i}"', "            names[src] = src"),
+    ("non-standard mount names shown in findings", "src/linux_health_mcp/sanitize.py",
+     "    return path if path in STANDARD_MOUNTS else None", "    return path"),
     ("audit write failure ignored", "src/linux_health_mcp/audit.py",
      '            raise AuditWriteError(f"audit log not writable', '            return None\n            raise AuditWriteError(f"audit log not writable'),
     ("audit record written only after the command", "src/linux_health_mcp/audit.py",
@@ -48,6 +50,12 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as d:
         base = Path(d) / "repo"
         shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", ".venv", "evals/results", "__pycache__", ".pytest_cache"))
+        # the UNMUTATED suite must be green first, or every "caught" could be the pre-existing failure (U3)
+        pre = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=base,
+                             capture_output=True, text=True, env={"PYTHONPATH": str(base / "src"), "PATH": "/usr/bin:/bin"})
+        if pre.returncode != 0:
+            print("ABORT: the unmutated suite is not green:", (pre.stdout.strip().splitlines() or [""])[-1])
+            return 2
         for name, rel, orig, mut in MUTATIONS:
             work = Path(d) / "work"
             if work.exists():

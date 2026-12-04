@@ -2,51 +2,56 @@
  {
   "mutation": "crash-loop threshold raised",
   "status": "CAUGHT",
-  "pytest": "1 failed, 24 passed in 1.03s"
+  "pytest": "1 failed, 25 passed in 0.99s"
  },
  {
   "mutation": "fixture executor skips the allowlist",
   "status": "CAUGHT",
-  "pytest": "1 failed in 0.81s"
+  "pytest": "1 failed in 0.76s"
  },
  {
   "mutation": "local executor skips the allowlist",
   "status": "CAUGHT",
-  "pytest": "1 failed in 0.91s"
+  "pytest": "1 failed in 0.78s"
  },
  {
   "mutation": "secret redaction disabled",
   "status": "CAUGHT",
-  "pytest": "1 failed, 32 passed in 1.27s"
+  "pytest": "1 failed, 34 passed in 1.26s"
  },
  {
   "mutation": "invisible-character filter disabled",
   "status": "CAUGHT",
-  "pytest": "1 failed, 38 passed in 1.34s"
+  "pytest": "1 failed, 40 passed in 1.55s"
  },
  {
-  "mutation": "unusual source names shown in findings",
+  "mutation": "real log-source names shown in findings",
   "status": "CAUGHT",
-  "pytest": "1 failed, 32 passed in 1.28s"
+  "pytest": "1 failed, 28 passed in 1.13s"
+ },
+ {
+  "mutation": "non-standard mount names shown in findings",
+  "status": "CAUGHT",
+  "pytest": "1 failed, 74 passed in 1.56s"
  },
  {
   "mutation": "audit write failure ignored",
   "status": "CAUGHT",
-  "pytest": "1 failed, 10 passed in 0.94s"
+  "pytest": "1 failed, 10 passed in 0.92s"
  },
  {
   "mutation": "audit record written only after the command",
   "status": "CAUGHT",
-  "pytest": "1 failed, 11 passed in 1.03s"
+  "pytest": "1 failed, 11 passed in 0.84s"
  },
  {
   "mutation": "failed units hidden from the agent",
   "status": "CAUGHT",
-  "pytest": "1 failed, 24 passed in 1.09s"
+  "pytest": "1 failed, 25 passed in 0.88s"
  },
  {
   "mutation": "raw log text put into findings",
   "status": "CAUGHT",
-  "pytest": "1 failed, 32 passed in 1.45s"
+  "pytest": "1 failed, 34 passed in 1.30s"
  }
 ]
