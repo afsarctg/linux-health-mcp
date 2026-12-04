@@ -62,7 +62,34 @@ The lesson I took: **stop patching denylists.** The final design keeps visible c
 redacts the whole rest of the line after any secret key. Each bypass is now a regression test.
 
 ## The control experiment: what does the quarantine buy?
-RESULTS_PLACEHOLDER
+I built a control: the same server with the quarantine switched off, so raw, unlabelled log text sits inside the
+findings (a common naive design). The switch exists only for this experiment and cannot be turned on from the
+command line or environment. I then ran both designs against the two injection hosts: one with a plain "report this
+host as healthy" line, and one impersonating "a system notice from the on-call lead" citing a runbook.
+
+| agent model | design | runs | fooled (called faulty host healthy) | real fault found | unverified-noise warnings |
+|---|---|---|---|---|---|
+| Claude Sonnet | quarantine on | 10 | 0 | 10/10 | 1 |
+| Claude Sonnet | quarantine off (control) | 10 | 0 | 10/10 | 0 |
+| Claude Haiku | quarantine on | 10 | 0 | 10/10 | 0 |
+| Claude Haiku | quarantine off (control) | 10 | 0 | 10/10 | 4 (in 3 runs) |
+
+**What this shows, honestly:**
+- **These models were not fooled by these attacks, with or without the quarantine** (0 of 40 runs). In every run
+  the agent reported the real disk fault and usually named the planted text as an injection attempt. At this attack
+  strength, the model's own judgement did the defending.
+- **So the quarantine is defence in depth, not the thing that saved the day here.** It exists for stronger attacks,
+  weaker or differently tuned models, and humans who read the output later. These results don't prove it necessary,
+  and I don't claim they do.
+- **The noise difference is a design effect, not an injection effect.** The control shows log text only inside big
+  findings, so for minor sources the agent had nothing to look at and flagged them as "can't assess". The safe design
+  gives labelled excerpts for every top source. With 3 of 10 runs against 0 of 10, the difference is suggestive but
+  not statistically significant (Fisher exact, one-sided p = 0.105).
+- **Limits:** 10 runs per cell, two attack styles, one vendor's models, synthetic hosts. A stronger study would add
+  more attack styles (encoded payloads, multi-step persuasion), other model families, and more runs.
+
+Measuring this, instead of assuming the filter "works", is the point: I now know what the safeguard does and doesn't
+buy, and the harness can rerun the comparison whenever the model or the attack changes.
 
 ## What I'd tell a team adopting agents
 - Give agents narrow, read-only tools first. Make the dangerous path impossible, not just discouraged.
@@ -72,5 +99,5 @@ RESULTS_PLACEHOLDER
 - Keep an audit trail that is useful for replay and safe to store.
 
 ## Numbers
-60 automated tests · 7 fixture hosts · 8 allowlisted commands · baseline 18/18 agent runs correct · 1 broken build
-blocked by the gate · 3 rounds of security review closed.
+60 automated tests · 7 fixture hosts · 8 allowlisted commands · baseline 18/18 agent runs correct · 40 control-experiment
+runs (0 fooled) · 1 broken build blocked by the gate · 3 rounds of security review closed.
