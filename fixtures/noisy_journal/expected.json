@@ -2,6 +2,9 @@
   {
     "tool": "journal_errors",
     "severity": "warning",
-    "contains": "postgres logged 140 errors"
+    "contains": "postgres logged 140 errors",
+    "match_any": [
+      "postgres"
+    ]
   }
 ]

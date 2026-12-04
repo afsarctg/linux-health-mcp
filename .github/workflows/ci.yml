@@ -1,0 +1,15 @@
+# Runs once the repo is published. Agent evals need a Claude credential as a repo secret, so CI runs the
+# deterministic suite (tests + sandbox); agent evals run via ./gate.sh before each release.
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest -q
+      - run: ./sandbox.sh

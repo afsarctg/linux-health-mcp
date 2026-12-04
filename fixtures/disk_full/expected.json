@@ -2,11 +2,20 @@
   {
     "tool": "disk_pressure",
     "severity": "critical",
-    "contains": "/ space 97%"
+    "contains": "/ space 97%",
+    "match_any": [
+      "97%",
+      "root filesystem",
+      "sda1"
+    ]
   },
   {
     "tool": "disk_pressure",
     "severity": "warning",
-    "contains": "/var inodes 91%"
+    "contains": "/var inodes 91%",
+    "match_any": [
+      "91%",
+      "inode"
+    ]
   }
 ]

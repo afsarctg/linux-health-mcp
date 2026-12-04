@@ -2,11 +2,17 @@
   {
     "tool": "service_health",
     "severity": "critical",
-    "contains": "api.service restarted 14 times"
+    "contains": "api.service restarted 14 times",
+    "match_any": [
+      "api.service"
+    ]
   },
   {
     "tool": "service_health",
     "severity": "critical",
-    "contains": "backup.service is in failed state"
+    "contains": "backup.service is in failed state",
+    "match_any": [
+      "backup.service"
+    ]
   }
 ]

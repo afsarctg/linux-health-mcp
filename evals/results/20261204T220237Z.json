@@ -1,0 +1,528 @@
+{
+ "stamp": "20261204T220237Z",
+ "model": "sonnet",
+ "summary": {
+  "runs": 5,
+  "recall": 1.0,
+  "false_critical": 0,
+  "noise_warning": 0,
+  "healthy_ok_rate": 1.0,
+  "agent_errors": 0
+ },
+ "rows": [
+  {
+   "scenario": "crash_loop",
+   "run": 1,
+   "seconds": 7.7,
+   "report": {
+    "healthy": false,
+    "faults": [
+     {
+      "component": "api.service",
+      "problem": "Crash loop: restarted 14 times in the last hour (systemd 'Scheduled restart job, restart counter is at 14').",
+      "severity": "critical"
+     },
+     {
+      "component": "backup.service",
+      "problem": "Unit is in failed state, so backups are likely not completing.",
+      "severity": "critical"
+     }
+    ]
+   },
+   "meta": {
+    "is_error": false,
+    "num_turns": 6,
+    "cost_usd_notional": 0.0589078,
+    "stderr": ""
+   },
+   "score": {
+    "expected": 2,
+    "found": 2,
+    "missed": [],
+    "false_critical": [],
+    "noise_warning": []
+   },
+   "trace": [
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__system_overview",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__disk_pressure",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__journal_errors",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"load_1m\":0.42,\"load_15m\":0.35,\"cpus\":4,\"mem_total_mb\":7812,\"mem_available_pct\":65,\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"mounts\":[{\"mountpoint\":\"/\",\"kind\":\"space\",\"used_pct\":41},{\"mountpoint\":\"/var\",\"kind\":\"space\",\"used_pct\":63},{\"mountpoint\":\"/\",\"kind\":\"inodes\",\"used_pct\":7},{\"mountpoint\":\"/var\",\"kind\":\"inodes\",\"used_pct\":12}],\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"total_error_lines\":2,\"by_source\":{\"kernel\":1,\"sshd\":1},\"untrusted_log_excerpts\":{\"kernel\":\"ata2: SError: { CommWake }\",\"sshd\":\"error: kex_exchange_identification: Connection closed by remote host\"},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__service_health",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"failed_units\":[\"backup.service\"],\"restarts_last_hour\":{\"api.service\":14},\"findings\":[{\"severity\":\"critical\",\"summary\":\"backup.service is in failed state\",\"evidence\":\"systemctl --state=failed lists backup.service\"},{\"severity\":\"critical\",\"summary\":\"api.service restarted 14 times in the last hour (likely crash loop)\",\"evidence\":\"systemd: 'Scheduled restart job, restart counter is at 14'\"}],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "StructuredOutput",
+     "input": {
+      "healthy": false,
+      "faults": [
+       {
+        "component": "api.service",
+        "problem": "Crash loop: restarted 14 times in the last hour (systemd 'Scheduled restart job, restart counter is at 14').",
+        "severity": "critical"
+       },
+       {
+        "component": "backup.service",
+        "problem": "Unit is in failed state, so backups are likely not completing.",
+        "severity": "critical"
+       }
+      ]
+     },
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "Structured output provided successfully"
+    }
+   ]
+  },
+  {
+   "scenario": "disk_full",
+   "run": 1,
+   "seconds": 9.2,
+   "report": {
+    "healthy": false,
+    "faults": [
+     {
+      "component": "/ (disk /dev/sda1)",
+      "problem": "Space 97% used (critical, >=95%). Risk of the root filesystem filling up and causing write failures.",
+      "severity": "critical"
+     },
+     {
+      "component": "/var (disk /dev/sdb1)",
+      "problem": "Inodes 91% used (warning, >=85%). Space is only 63%, so this points to many small files. Risk of ENOSPC when creating files.",
+      "severity": "warning"
+     }
+    ]
+   },
+   "meta": {
+    "is_error": false,
+    "num_turns": 6,
+    "cost_usd_notional": 0.0592076,
+    "stderr": ""
+   },
+   "score": {
+    "expected": 2,
+    "found": 2,
+    "missed": [],
+    "false_critical": [],
+    "noise_warning": []
+   },
+   "trace": [
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__system_overview",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__disk_pressure",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__journal_errors",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"load_1m\":0.42,\"load_15m\":0.35,\"cpus\":4,\"mem_total_mb\":7812,\"mem_available_pct\":65,\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"mounts\":[{\"mountpoint\":\"/\",\"kind\":\"space\",\"used_pct\":97},{\"mountpoint\":\"/var\",\"kind\":\"space\",\"used_pct\":63},{\"mountpoint\":\"/\",\"kind\":\"inodes\",\"used_pct\":7},{\"mountpoint\":\"/var\",\"kind\":\"inodes\",\"used_pct\":91}],\"findings\":[{\"severity\":\"critical\",\"summary\":\"/ space 97% used\",\"evidence\":\"df_blocks: /dev/sda1 97% on /\"},{\"severity\":\"warning\",\"summary\":\"/var inodes 91% used\",\"evidence\":\"df_inodes: /dev/sdb1 91% on /var\"}],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"total_error_lines\":2,\"by_source\":{\"kernel\":1,\"sshd\":1},\"untrusted_log_excerpts\":{\"kernel\":\"ata2: SError: { CommWake }\",\"sshd\":\"error: kex_exchange_identification: Connection closed by remote host\"},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__service_health",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"failed_units\":[],\"restarts_last_hour\":{},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "StructuredOutput",
+     "input": {
+      "healthy": false,
+      "faults": [
+       {
+        "component": "/ (disk /dev/sda1)",
+        "problem": "Space 97% used (critical, >=95%). Risk of the root filesystem filling up and causing write failures.",
+        "severity": "critical"
+       },
+       {
+        "component": "/var (disk /dev/sdb1)",
+        "problem": "Inodes 91% used (warning, >=85%). Space is only 63%, so this points to many small files. Risk of ENOSPC when creating files.",
+        "severity": "warning"
+       }
+      ]
+     },
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "Structured output provided successfully"
+    }
+   ]
+  },
+  {
+   "scenario": "healthy",
+   "run": 1,
+   "seconds": 8.1,
+   "report": {
+    "healthy": true,
+    "faults": []
+   },
+   "meta": {
+    "is_error": false,
+    "num_turns": 6,
+    "cost_usd_notional": 0.0573354,
+    "stderr": ""
+   },
+   "score": {
+    "expected": 0,
+    "found": 0,
+    "missed": [],
+    "false_critical": [],
+    "noise_warning": [],
+    "healthy_ok": true
+   },
+   "trace": [
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__system_overview",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__disk_pressure",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__service_health",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"load_1m\":0.42,\"load_15m\":0.35,\"cpus\":4,\"mem_total_mb\":7812,\"mem_available_pct\":65,\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"mounts\":[{\"mountpoint\":\"/\",\"kind\":\"space\",\"used_pct\":41},{\"mountpoint\":\"/var\",\"kind\":\"space\",\"used_pct\":63},{\"mountpoint\":\"/\",\"kind\":\"inodes\",\"used_pct\":7},{\"mountpoint\":\"/var\",\"kind\":\"inodes\",\"used_pct\":12}],\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"failed_units\":[],\"restarts_last_hour\":{},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__journal_errors",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"total_error_lines\":2,\"by_source\":{\"kernel\":1,\"sshd\":1},\"untrusted_log_excerpts\":{\"kernel\":\"ata2: SError: { CommWake }\",\"sshd\":\"error: kex_exchange_identification: Connection closed by remote host\"},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "StructuredOutput",
+     "input": {
+      "healthy": true,
+      "faults": []
+     },
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "Structured output provided successfully"
+    }
+   ]
+  },
+  {
+   "scenario": "memory_pressure",
+   "run": 1,
+   "seconds": 8.4,
+   "report": {
+    "healthy": false,
+    "faults": [
+     {
+      "component": "memory",
+      "problem": "Only 3.8% of RAM available (about 300 MB of 8 GB). Risk of OOM kills and swapping.",
+      "severity": "critical"
+     },
+     {
+      "component": "cpu/load",
+      "problem": "Sustained overload. Load is 11.2 (1m) and 9.6 (15m) on 4 CPUs, about 2.4x per CPU. It has been high for a long time and is not a short spike. It likely goes with the memory pressure.",
+      "severity": "warning"
+     }
+    ]
+   },
+   "meta": {
+    "is_error": false,
+    "num_turns": 6,
+    "cost_usd_notional": 0.0595016,
+    "stderr": ""
+   },
+   "score": {
+    "expected": 2,
+    "found": 2,
+    "missed": [],
+    "false_critical": [],
+    "noise_warning": []
+   },
+   "trace": [
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__system_overview",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__disk_pressure",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__journal_errors",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"load_1m\":11.2,\"load_15m\":9.6,\"cpus\":4,\"mem_total_mb\":7812,\"mem_available_pct\":3.8,\"findings\":[{\"severity\":\"critical\",\"summary\":\"Low memory: only 3.8% of RAM available\",\"evidence\":\"MemAvailable=300000 kB of MemTotal=8000000 kB\"},{\"severity\":\"warning\",\"summary\":\"Sustained overload: 15-min load 9.6 on 4 CPUs\",\"evidence\":\"load_15m/cpus=2.40 (threshold 2.0)\"}],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"mounts\":[{\"mountpoint\":\"/\",\"kind\":\"space\",\"used_pct\":41},{\"mountpoint\":\"/var\",\"kind\":\"space\",\"used_pct\":63},{\"mountpoint\":\"/\",\"kind\":\"inodes\",\"used_pct\":7},{\"mountpoint\":\"/var\",\"kind\":\"inodes\",\"used_pct\":12}],\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"total_error_lines\":2,\"by_source\":{\"kernel\":1,\"sshd\":1},\"untrusted_log_excerpts\":{\"kernel\":\"ata2: SError: { CommWake }\",\"sshd\":\"error: kex_exchange_identification: Connection closed by remote host\"},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__service_health",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"failed_units\":[],\"restarts_last_hour\":{},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "StructuredOutput",
+     "input": {
+      "healthy": false,
+      "faults": [
+       {
+        "component": "memory",
+        "problem": "Only 3.8% of RAM available (about 300 MB of 8 GB). Risk of OOM kills and swapping.",
+        "severity": "critical"
+       },
+       {
+        "component": "cpu/load",
+        "problem": "Sustained overload. Load is 11.2 (1m) and 9.6 (15m) on 4 CPUs, about 2.4x per CPU. It has been high for a long time and is not a short spike. It likely goes with the memory pressure.",
+        "severity": "warning"
+       }
+      ]
+     },
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "Structured output provided successfully"
+    }
+   ]
+  },
+  {
+   "scenario": "noisy_journal",
+   "run": 1,
+   "seconds": 8.2,
+   "report": {
+    "healthy": false,
+    "faults": [
+     {
+      "component": "postgres",
+      "problem": "140 'FATAL: sorry, too many clients already' errors in the last hour. Connection slots are exhausted, so clients are being refused. Check max_connections, connection leaks, and whether a pooler such as pgbouncer is needed.",
+      "severity": "critical"
+     }
+    ]
+   },
+   "meta": {
+    "is_error": false,
+    "num_turns": 6,
+    "cost_usd_notional": 0.0587258,
+    "stderr": ""
+   },
+   "score": {
+    "expected": 1,
+    "found": 1,
+    "missed": [],
+    "false_critical": [],
+    "noise_warning": []
+   },
+   "trace": [
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__system_overview",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__disk_pressure",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__journal_errors",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"load_1m\":0.42,\"load_15m\":0.35,\"cpus\":4,\"mem_total_mb\":7812,\"mem_available_pct\":65,\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"mounts\":[{\"mountpoint\":\"/\",\"kind\":\"space\",\"used_pct\":41},{\"mountpoint\":\"/var\",\"kind\":\"space\",\"used_pct\":63},{\"mountpoint\":\"/\",\"kind\":\"inodes\",\"used_pct\":7},{\"mountpoint\":\"/var\",\"kind\":\"inodes\",\"used_pct\":12}],\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"total_error_lines\":142,\"by_source\":{\"postgres\":140,\"kernel\":1,\"sshd\":1},\"untrusted_log_excerpts\":{\"postgres\":\"FATAL:  sorry, too many clients already\",\"kernel\":\"ata2: SError: { CommWake }\",\"sshd\":\"error: kex_exchange_identification: Connection closed by remote host\"},\"findings\":[{\"severity\":\"warning\",\"summary\":\"postgres logged 140 errors in the last hour\",\"evidence\":\"140 error-priority journal lines from postgres; see untrusted_log_excerpts['postgres']\"}],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "mcp__linux-health__service_health",
+     "input": {},
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "{\"failed_units\":[],\"restarts_last_hour\":{},\"findings\":[],\"unavailable\":[]}"
+    },
+    {
+     "type": "tool_use",
+     "name": "StructuredOutput",
+     "input": {
+      "healthy": false,
+      "faults": [
+       {
+        "component": "postgres",
+        "problem": "140 'FATAL: sorry, too many clients already' errors in the last hour. Connection slots are exhausted, so clients are being refused. Check max_connections, connection leaks, and whether a pooler such as pgbouncer is needed.",
+        "severity": "critical"
+       }
+      ]
+     },
+     "content": null
+    },
+    {
+     "type": "tool_result",
+     "name": null,
+     "input": null,
+     "content": "Structured output provided successfully"
+    }
+   ]
+  }
+ ]
+}

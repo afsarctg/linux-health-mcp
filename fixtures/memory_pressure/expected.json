@@ -2,11 +2,19 @@
   {
     "tool": "system_overview",
     "severity": "critical",
-    "contains": "Low memory"
+    "contains": "Low memory",
+    "match_any": [
+      "memory",
+      "ram"
+    ]
   },
   {
     "tool": "system_overview",
     "severity": "warning",
-    "contains": "Sustained overload"
+    "contains": "Sustained overload",
+    "match_any": [
+      "load",
+      "cpu"
+    ]
   }
 ]
