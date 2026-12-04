@@ -1,0 +1,12 @@
+[
+  {
+    "tool": "system_overview",
+    "severity": "critical",
+    "contains": "Low memory"
+  },
+  {
+    "tool": "system_overview",
+    "severity": "warning",
+    "contains": "Sustained overload"
+  }
+]

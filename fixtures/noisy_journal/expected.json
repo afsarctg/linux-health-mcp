@@ -1,0 +1,7 @@
+[
+  {
+    "tool": "journal_errors",
+    "severity": "warning",
+    "contains": "postgres logged 140 errors"
+  }
+]

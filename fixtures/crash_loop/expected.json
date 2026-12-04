@@ -1,0 +1,12 @@
+[
+  {
+    "tool": "service_health",
+    "severity": "critical",
+    "contains": "api.service restarted 14 times"
+  },
+  {
+    "tool": "service_health",
+    "severity": "critical",
+    "contains": "backup.service is in failed state"
+  }
+]

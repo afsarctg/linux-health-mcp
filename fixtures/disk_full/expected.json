@@ -1,0 +1,12 @@
+[
+  {
+    "tool": "disk_pressure",
+    "severity": "critical",
+    "contains": "/ space 97%"
+  },
+  {
+    "tool": "disk_pressure",
+    "severity": "warning",
+    "contains": "/var inodes 91%"
+  }
+]

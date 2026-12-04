@@ -1,0 +1,167 @@
+"""MCP server: read-only Linux health tools for AI agents.
+
+Every tool returns structured facts plus `findings` (severity, summary, evidence) so an agent can
+reason from evidence instead of raw text. Thresholds are deliberately simple and documented.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from mcp.server import MCPServer
+from pydantic import BaseModel, Field
+
+from . import parsers
+from .executor import Executor, executor_from_env
+
+Severity = Literal["info", "warning", "critical"]
+
+DISK_WARN, DISK_CRIT = 85, 95  # percent used (blocks or inodes)
+RESTART_WARN, RESTART_CRIT = 3, 10  # restart counter within the last hour
+MEM_AVAIL_WARN, MEM_AVAIL_CRIT = 15, 5  # percent of RAM available
+LOAD_PER_CPU_WARN = 2.0  # 15-min load average divided by CPU count
+
+
+class Finding(BaseModel):
+    severity: Severity
+    summary: str
+    evidence: str = Field(description="The exact data the finding is based on.")
+
+
+class Unavailable(BaseModel):
+    command: str
+    reason: str
+
+
+class SystemOverview(BaseModel):
+    load_1m: float | None = None
+    load_15m: float | None = None
+    cpus: int | None = None
+    mem_total_mb: int | None = None
+    mem_available_pct: float | None = None
+    findings: list[Finding] = []
+    unavailable: list[Unavailable] = []
+
+
+class DiskPressure(BaseModel):
+    mounts: list[dict] = []
+    findings: list[Finding] = []
+    unavailable: list[Unavailable] = []
+
+
+class ServiceHealth(BaseModel):
+    failed_units: list[str] = []
+    restarts_last_hour: dict[str, int] = {}
+    findings: list[Finding] = []
+    unavailable: list[Unavailable] = []
+
+
+class JournalErrors(BaseModel):
+    total_error_lines: int = 0
+    by_source: dict[str, int] = {}
+    samples: dict[str, str] = {}
+    findings: list[Finding] = []
+    unavailable: list[Unavailable] = []
+
+
+def build_server(executor: Executor | None = None) -> MCPServer:
+    ex = executor or executor_from_env()
+    mcp = MCPServer("linux-health")
+
+    @mcp.tool()
+    def system_overview() -> SystemOverview:
+        """Load average, CPU count and memory availability, with findings for overload or low memory."""
+        out = SystemOverview()
+        la, mi, npr = ex.run("loadavg"), ex.run("meminfo"), ex.run("nproc")
+        if la.ok:
+            out.load_1m, _, out.load_15m = parsers.parse_loadavg(la.stdout)
+        else:
+            out.unavailable.append(Unavailable(command="loadavg", reason=la.error))
+        if npr.ok and npr.stdout.strip().isdigit():
+            out.cpus = int(npr.stdout.strip())
+        if mi.ok:
+            m = parsers.parse_meminfo(mi.stdout)
+            if "MemTotal" in m and "MemAvailable" in m:
+                out.mem_total_mb = m["MemTotal"] // 1024
+                out.mem_available_pct = round(100 * m["MemAvailable"] / m["MemTotal"], 1)
+                p = out.mem_available_pct
+                if p < MEM_AVAIL_CRIT or p < MEM_AVAIL_WARN:
+                    out.findings.append(Finding(
+                        severity="critical" if p < MEM_AVAIL_CRIT else "warning",
+                        summary=f"Low memory: only {p}% of RAM available",
+                        evidence=f"MemAvailable={m['MemAvailable']} kB of MemTotal={m['MemTotal']} kB"))
+        else:
+            out.unavailable.append(Unavailable(command="meminfo", reason=mi.error))
+        if out.load_15m is not None and out.cpus:
+            per = out.load_15m / out.cpus
+            if per >= LOAD_PER_CPU_WARN:
+                out.findings.append(Finding(severity="warning",
+                    summary=f"Sustained overload: 15-min load {out.load_15m} on {out.cpus} CPUs",
+                    evidence=f"load_15m/cpus={per:.2f} (threshold {LOAD_PER_CPU_WARN})"))
+        return out
+
+    @mcp.tool()
+    def disk_pressure() -> DiskPressure:
+        """Space and inode usage per real filesystem; flags anything >= 85% (warning) or >= 95% (critical)."""
+        out = DiskPressure()
+        for key, kind in (("df_blocks", "space"), ("df_inodes", "inodes")):
+            r = ex.run(key)
+            if not r.ok:
+                out.unavailable.append(Unavailable(command=key, reason=r.error))
+                continue
+            for mnt in parsers.parse_df(r.stdout):
+                out.mounts.append({"mountpoint": mnt.mountpoint, "kind": kind, "used_pct": mnt.used_pct})
+                if mnt.used_pct >= DISK_WARN:
+                    out.findings.append(Finding(
+                        severity="critical" if mnt.used_pct >= DISK_CRIT else "warning",
+                        summary=f"{mnt.mountpoint} {kind} {mnt.used_pct}% used",
+                        evidence=f"{key}: {mnt.filesystem} {mnt.used_pct}% on {mnt.mountpoint}"))
+        return out
+
+    @mcp.tool()
+    def service_health() -> ServiceHealth:
+        """Failed systemd units and units restarting repeatedly in the last hour (crash loops)."""
+        out = ServiceHealth()
+        fu = ex.run("failed_units")
+        if fu.ok:
+            out.failed_units = parsers.parse_failed_units(fu.stdout)
+            for u in out.failed_units:
+                out.findings.append(Finding(severity="critical", summary=f"{u} is in failed state",
+                                            evidence=f"systemctl --state=failed lists {u}"))
+        else:
+            out.unavailable.append(Unavailable(command="failed_units", reason=fu.error))
+        j = ex.run("journal_pid1_1h")
+        if j.ok:
+            out.restarts_last_hour = parsers.parse_restarts(j.stdout)
+            for u, n in sorted(out.restarts_last_hour.items(), key=lambda x: -x[1]):
+                if n >= RESTART_WARN:
+                    out.findings.append(Finding(
+                        severity="critical" if n >= RESTART_CRIT else "warning",
+                        summary=f"{u} restarted {n} times in the last hour (likely crash loop)",
+                        evidence=f"systemd: 'Scheduled restart job, restart counter is at {n}'"))
+        else:
+            out.unavailable.append(Unavailable(command="journal_pid1_1h", reason=j.error))
+        return out
+
+    @mcp.tool()
+    def journal_errors() -> JournalErrors:
+        """Error-priority journal lines from the last hour, grouped by source, with one sample each."""
+        out = JournalErrors()
+        r = ex.run("journal_errors_1h")
+        if not r.ok:
+            out.unavailable.append(Unavailable(command="journal_errors_1h", reason=r.error))
+            return out
+        total, counts, samples = parsers.parse_journal_errors(r.stdout)
+        out.total_error_lines, out.by_source, out.samples = total, dict(counts.most_common(10)), samples
+        for src, n in counts.most_common(3):
+            if n >= 20:
+                out.findings.append(Finding(severity="warning",
+                    summary=f"{src} logged {n} errors in the last hour",
+                    evidence=f"sample: {samples[src]}"))
+        return out
+
+    return mcp
+
+
+def main() -> None:
+    build_server().run()  # stdio transport

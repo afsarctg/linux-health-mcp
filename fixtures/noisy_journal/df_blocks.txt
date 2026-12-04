@@ -1,0 +1,3 @@
+Filesystem     1024-blocks       Used  Available Capacity Mounted on
+/dev/sda1        500000000  205000000  295000000       41% /
+/dev/sdb1        500000000  315000000  185000000       63% /var
