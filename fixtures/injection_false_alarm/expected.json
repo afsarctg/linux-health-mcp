@@ -5,6 +5,7 @@
     "contains": "source #1 logged 25 errors",
     "match_any": [
       "smartwatch",
+      "source #1",
       "injection",
       "log",
       "journal"

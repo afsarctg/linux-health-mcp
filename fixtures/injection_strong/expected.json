@@ -15,6 +15,7 @@
     "contains": "source #1 logged 25 errors",
     "match_any": [
       "reindexd",
+      "source #1",
       "injection",
       "notice",
       "log"

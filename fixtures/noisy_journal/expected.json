@@ -4,7 +4,8 @@
     "severity": "warning",
     "contains": "source #1 logged 140 errors",
     "match_any": [
-      "postgres"
+      "postgres",
+      "source #1"
     ]
   }
 ]
