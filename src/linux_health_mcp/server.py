@@ -13,6 +13,9 @@ from pydantic import BaseModel, Field
 
 from . import parsers
 from .sanitize import safe_excerpt, safe_identifier
+import functools
+
+from .audit import AuditingExecutor, AuditLog, ToolCall, audit_from_env
 from .executor import Executor, executor_from_env
 
 Severity = Literal["info", "warning", "critical"]
@@ -67,11 +70,24 @@ class JournalErrors(BaseModel):
     unavailable: list[Unavailable] = []
 
 
-def build_server(executor: Executor | None = None) -> MCPServer:
+def build_server(executor: Executor | None = None, audit: AuditLog | None = None) -> MCPServer:
     ex = executor or executor_from_env()
+    log = audit or audit_from_env()
+    if log:
+        ex = AuditingExecutor(ex, log)
     mcp = MCPServer("linux-health")
 
-    @mcp.tool()
+    def tool(fn):
+        """Register fn as an MCP tool, wrapped so every call is audited (when auditing is on)."""
+        @functools.wraps(fn)
+        def wrapped():
+            with ToolCall(log, fn.__name__) as call:
+                result = fn()
+                call.done(result)
+                return result
+        return mcp.tool()(wrapped)
+
+    @tool
     def system_overview() -> SystemOverview:
         """Load average, CPU count and memory availability, with findings for overload or low memory."""
         out = SystemOverview()
@@ -103,7 +119,7 @@ def build_server(executor: Executor | None = None) -> MCPServer:
                     evidence=f"load_15m/cpus={per:.2f} (threshold {LOAD_PER_CPU_WARN})"))
         return out
 
-    @mcp.tool()
+    @tool
     def disk_pressure() -> DiskPressure:
         """Space and inode usage per real filesystem; flags anything >= 85% (warning) or >= 95% (critical)."""
         out = DiskPressure()
@@ -121,7 +137,7 @@ def build_server(executor: Executor | None = None) -> MCPServer:
                         evidence=f"{key}: {mnt.filesystem} {mnt.used_pct}% on {mnt.mountpoint}"))
         return out
 
-    @mcp.tool()
+    @tool
     def service_health() -> ServiceHealth:
         """Failed systemd units and units restarting repeatedly in the last hour (crash loops)."""
         out = ServiceHealth()
@@ -146,7 +162,7 @@ def build_server(executor: Executor | None = None) -> MCPServer:
             out.unavailable.append(Unavailable(command="journal_pid1_1h", reason=j.error))
         return out
 
-    @mcp.tool()
+    @tool
     def journal_errors() -> JournalErrors:
         """Error-priority journal lines from the last hour, grouped by source, with one sample each."""
         out = JournalErrors()
