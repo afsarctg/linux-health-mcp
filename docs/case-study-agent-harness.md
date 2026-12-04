@@ -143,7 +143,7 @@ shown to do, and the harness can rerun the comparison (`evals/night_runs.sh`) wh
 - Measure a safeguard instead of assuming it works, and publish the null results too.
 
 ## Numbers
-80 automated tests · 11 of 11 safeguard mutations caught · 8 synthetic fixture hosts · 8 fixed read-only commands ·
+81 automated tests · 11 of 11 safeguard mutations caught · 8 synthetic fixture hosts · 8 fixed read-only commands ·
 baseline 24/24 agent runs correct (`claude-sonnet-5-5`) · 60 control-experiment runs across two models (0 fully
 fooled; the smaller model relayed a planted fault as a warning in 4 of 10 tries) · 5 security review rounds, each
 found a real gap, all fixed.
