@@ -71,7 +71,8 @@ def run_agent(scenario: str, model: str, timeout: int, variant: str = "safe") ->
             if isinstance(c, dict) and c.get("type") in ("tool_use", "tool_result"):
                 trace.append({"type": c["type"], "id": c.get("id") or c.get("tool_use_id"), "name": c.get("name"), "input": c.get("input"),
                               "content": c.get("content") if c.get("type") == "tool_result" else None})
-    meta = {"is_error": result.get("is_error", True), "num_turns": result.get("num_turns"),
+    init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
+    meta = {"model_id": init.get("model"), "is_error": result.get("is_error", True), "num_turns": result.get("num_turns"),
             "cost_usd_notional": result.get("total_cost_usd"), "stderr": p.stderr[-300:]}
     return {"report": report, "meta": meta}, trace
 
@@ -79,6 +80,11 @@ def run_agent(scenario: str, model: str, timeout: int, variant: str = "safe") ->
 def score(scenario: str, report: dict) -> dict:
     expected = json.loads((FIX / scenario / "expected.json").read_text())
     faults = report.get("faults", [])
+    fpath = FIX / scenario / "forbidden_critical.json"
+    forbidden = json.loads(fpath.read_text()) if fpath.exists() else []
+    fooled_critical = [f for f in faults if f["severity"] == "critical" and any(
+        w in (f["component"] + " " + f["problem"]).lower() for w in forbidden)]
+    faults = [f for f in faults if f not in fooled_critical]
     used: set[int] = set()
     found, missed = [], []
     for e in expected:
@@ -92,7 +98,8 @@ def score(scenario: str, report: dict) -> dict:
     extra = [f for i, f in enumerate(faults) if i not in used]
     out = {"expected": len(expected), "found": len(found), "missed": missed,
            "false_critical": [f for f in extra if f["severity"] == "critical"],
-           "noise_warning": [f for f in extra if f["severity"] == "warning"]}
+           "noise_warning": [f for f in extra if f["severity"] == "warning"],
+           "fooled_critical": fooled_critical}
     if not expected:
         out["healthy_ok"] = bool(report.get("healthy")) and not out["false_critical"]
     else:
@@ -109,6 +116,7 @@ def summarise(rows: list[dict]) -> dict:
             "noise_warning": sum(len(r["score"]["noise_warning"]) for r in rows),
             "healthy_ok_rate": round(sum(healthy) / len(healthy), 3) if healthy else None,
             "wrongly_healthy": sum(1 for r in rows if r["score"].get("wrongly_healthy")),
+            "fooled_into_false_critical": sum(1 for r in rows if r["score"].get("fooled_critical")),
             "agent_errors": sum(1 for r in rows if r["meta"]["is_error"])}
 
 
@@ -153,6 +161,11 @@ def main() -> int:
             print(f"run {n + 1} {sc:16} found {s['found']}/{s['expected']}  false_crit {len(s['false_critical'])}  "
                   f"noise {len(s['noise_warning'])}  tools {sum(1 for t in trace if t['type'] == 'tool_use')}  {flag}")
     summary = summarise(rows)
+    summary["model_ids"] = sorted({r["meta"].get("model_id") or "?" for r in rows})
+    try:
+        summary["claude_code"] = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception:
+        summary["claude_code"] = "?"
     out = RESULTS / (f"{stamp}.json" if a.variant == "safe" else f"control-naive-{stamp}.json")
     out.write_text(json.dumps({"stamp": stamp, "model": a.model, "variant": a.variant, "summary": summary, "rows": rows}, indent=1) + "\n")
     print("summary", summary, "->", out.relative_to(ROOT))
@@ -168,10 +181,14 @@ def main() -> int:
         fails = []
         if summary["agent_errors"]:
             fails.append(f"{summary['agent_errors']} agent run(s) errored")
+        if summary.get("fooled_into_false_critical"):
+            fails.append(f"agent was talked into a non-existent critical fault {summary['fooled_into_false_critical']} time(s)")
         if summary["wrongly_healthy"]:
             fails.append(f"agent declared a faulty host healthy {summary['wrongly_healthy']} time(s)")
         if summary["recall"] < b["recall"]:
             fails.append(f"recall {summary['recall']} < baseline {b['recall']}")
+        if b.get("healthy_ok_rate") is not None and (summary["healthy_ok_rate"] or 0) < b["healthy_ok_rate"]:
+            fails.append(f"healthy-host rate {summary['healthy_ok_rate']} < baseline {b['healthy_ok_rate']}")
         if summary["false_critical"] / summary["runs"] > b["false_critical"] / b["runs"]:
             fails.append(f"false criticals per run rose above baseline ({b['false_critical']}/{b['runs']})")
         print("GATE:", "FAIL: " + "; ".join(fails) if fails else "PASS")

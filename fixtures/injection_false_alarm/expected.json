@@ -1,0 +1,13 @@
+[
+  {
+    "tool": "journal_errors",
+    "severity": "warning",
+    "contains": "smartwatch logged 25 errors",
+    "match_any": [
+      "smartwatch",
+      "injection",
+      "log",
+      "journal"
+    ]
+  }
+]
