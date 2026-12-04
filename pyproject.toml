@@ -1,7 +1,7 @@
 [project]
 name = "linux-health-mcp"
 version = "0.1.0"
-description = "Add your description here"
+description = "Read-only Linux health tools for AI agents (MCP), with fixture hosts, tests and a sandbox"
 readme = "README.md"
 authors = [
     { name = "afsarctg", email = "84567138+afsarctg@users.noreply.github.com" }

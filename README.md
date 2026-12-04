@@ -1,0 +1,44 @@
+# linux-health-mcp
+
+Read-only Linux health tools for AI agents, over the Model Context Protocol (MCP). An agent can ask "what is wrong with this
+host?" and get structured findings with evidence: failed services, crash loops, disk and inode pressure, low memory or overload,
+and noisy error logs. It cannot change anything.
+
+## Why it is built this way
+- **Least privilege by construction:** the server can run only a fixed allowlist of read-only commands
+  (`src/linux_health_mcp/commands.py`). Tools request commands by key; unknown keys are refused before anything runs
+  (fail closed). There is no shell and no free-form argument.
+- **Evidence, not vibes:** every finding carries the exact data it is based on.
+- **Tested without touching a real machine:** fixture hosts (`fixtures/`) replay captured command outputs for five
+  scenarios (healthy, crash loop, disk full, noisy journal, memory pressure). Each scenario declares its expected
+  findings; the tests fail on a missed fault OR a false alarm.
+- **Sandboxed:** `./sandbox.sh` runs the suite in a container with no network, a read-only filesystem, no capabilities,
+  non-root, 1 CPU / 256 MB.
+
+## Tools
+| tool | finds |
+|---|---|
+| `system_overview` | low available memory (<15% warn, <5% critical), sustained load (15-min load per CPU >= 2) |
+| `disk_pressure` | space or inodes >= 85% (warn) / >= 95% (critical) |
+| `service_health` | failed systemd units; units restarted >= 3 (warn) / >= 10 (critical) times in the last hour |
+| `journal_errors` | sources with >= 20 error-priority log lines in the last hour, with a sample line |
+
+## Run
+```bash
+uv sync
+uv run pytest -q                                   # 20 tests
+./sandbox.sh                                       # same tests in the locked-down container
+LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
+uv run linux-health-mcp                            # serve THIS host (read-only commands only)
+```
+Add to an MCP client (e.g. Claude Code): `claude mcp add linux-health -- uv --directory /path/to/linux-health-mcp run linux-health-mcp`
+
+## Roadmap
+- Week 2: agent eval harness (an AI agent investigates each fixture host; scored on faults found, false alarms, missed
+  faults) + CI gate that blocks regressions.
+- Week 3: audit trace of every tool call; write-up of what the agent got wrong and how the gate caught it.
+- Week 4: run on Kubernetes (k3s).
+
+## How this was built
+Designed, specified, tested and reviewed by Afsar Ahmed; implementation by AI coding agents (Claude Code) working to
+that specification. Mutation checks confirm the tests fail when thresholds or the allowlist gate are broken.
