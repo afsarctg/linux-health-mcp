@@ -9,6 +9,10 @@ and noisy error logs. It cannot change anything.
   (`src/linux_health_mcp/commands.py`). Tools request commands by key; unknown keys are refused before anything runs
   (fail closed). There is no shell and no free-form argument.
 - **Evidence, not vibes:** every finding carries the exact data it is based on.
+- **Logs are untrusted input:** anyone who can write a log line can write words aimed at the agent (prompt injection).
+  Raw log text never appears in a finding; excerpts go in a separate `untrusted_log_excerpts` field, labelled as data,
+  with control/bidi characters stripped, identifiers restricted, and secret-shaped tokens (passwords, bearer tokens, AWS
+  keys, URL credentials, long tokens, emails) redacted. A test plants an injection + secrets and proves neither leaks.
 - **Tested without touching a real machine:** fixture hosts (`fixtures/`) replay captured command outputs for five
   scenarios (healthy, crash loop, disk full, noisy journal, memory pressure). Each scenario declares its expected
   findings; the tests fail on a missed fault OR a false alarm.
@@ -26,7 +30,7 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 20 tests
+uv run pytest -q                                   # 22 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
 uv run linux-health-mcp                            # serve THIS host (read-only commands only)
