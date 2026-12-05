@@ -1,7 +1,7 @@
 # Three service accounts, no keys anywhere (GitHub gets short-lived tokens through Workload Identity Federation):
 #   lhm-vm      runs on the VM: may read the artifacts bucket. Nothing else.
 #   lhm-deploy  GitHub, environment `gcp` (main branch only): applies the main stack.
-#   lhm-plan    GitHub, pull requests: read-only plan (terraform plan -lock=false).
+#   lhm-plan    GitHub, pull requests: read-only plan (compute.viewer + main-state/artifact reads) (terraform plan -lock=false).
 resource "google_service_account" "vm" {
   account_id   = "lhm-vm"
   display_name = "linux-health-mcp VM"
@@ -27,10 +27,42 @@ resource "google_storage_bucket_iam_member" "vm_reads_artifacts" {
 }
 
 # --- deployer: least privilege for the main stack (VM + wheel objects + state) ---
-resource "google_project_iam_member" "deploy_instance_admin" {
+# Not roles/compute.instanceAdmin.v1 (project-wide, includes addAccessConfig, setMachineType, attachDisk, ...).
+# Only what creating, updating and deleting the one VM needs (taken from real applies as this SA), and the binding is
+# conditioned to the instance and boot disk named lhm-1: at most one VM and one disk. Nothing here can attach an
+# external IP, change the machine type or create other resource types.
+resource "google_project_iam_custom_role" "vm_deployer" {
+  role_id = "lhmVmDeployer"
+  title   = "Deploy the lhm-1 VM only"
+  permissions = [
+    "compute.instances.create",
+    "compute.instances.get",
+    "compute.instances.delete",
+    "compute.instances.setMetadata",
+    "compute.instances.setLabels",
+    "compute.instances.setTags",
+    "compute.instances.setServiceAccount",
+    "compute.instances.start",
+    "compute.instances.stop",
+    "compute.disks.create",
+    "compute.disks.get",
+    "compute.disks.delete",
+    "compute.zoneOperations.get",
+    "compute.machineTypes.get",
+  ]
+}
+
+resource "google_project_iam_member" "deploy_vm" {
   project = var.project_id
-  role    = "roles/compute.instanceAdmin.v1"
+  role    = google_project_iam_custom_role.vm_deployer.id
   member  = google_service_account.deploy.member
+  condition {
+    title      = "only-lhm-1"
+    expression = <<-CEL
+      (resource.type != "compute.googleapis.com/Instance" || resource.name.endsWith("/instances/lhm-1")) &&
+      (resource.type != "compute.googleapis.com/Disk" || resource.name.endsWith("/disks/lhm-1"))
+    CEL
+  }
 }
 
 # Attach a VM to the one subnet, nothing more. Not roles/compute.networkUser: that also grants
@@ -54,10 +86,34 @@ resource "google_service_account_iam_member" "deploy_acts_as_vm" { # only the VM
   member             = google_service_account.deploy.member
 }
 
+# State bucket: CI may touch only the main stack's objects (prefix main/), never bootstrap/ (which manages CI's own
+# permissions). Object grants are IAM-conditioned on the object name. The GCS backend also lists objects (bucket-level
+# call, so an object-name condition cannot match it): a separate list-only custom role covers that. Listing shows
+# names, not contents.
+locals {
+  main_state_prefix = "projects/_/buckets/${google_storage_bucket.tfstate.name}/objects/main/"
+}
+
+resource "google_project_iam_custom_role" "state_list" {
+  role_id     = "lhmStateList"
+  title       = "List objects (Terraform GCS backend)"
+  permissions = ["storage.objects.list"]
+}
+
+resource "google_storage_bucket_iam_member" "deploy_state_list" {
+  bucket = google_storage_bucket.tfstate.name
+  role   = google_project_iam_custom_role.state_list.id
+  member = google_service_account.deploy.member
+}
+
 resource "google_storage_bucket_iam_member" "deploy_state" {
   bucket = google_storage_bucket.tfstate.name
   role   = "roles/storage.objectUser"
   member = google_service_account.deploy.member
+  condition {
+    title      = "main-state-only"
+    expression = "resource.name.startsWith(\"${local.main_state_prefix}\")"
+  }
 }
 
 resource "google_storage_bucket_iam_member" "deploy_artifacts" {
@@ -67,16 +123,28 @@ resource "google_storage_bucket_iam_member" "deploy_artifacts" {
 }
 
 # --- planner: read-only ---
+# Not roles/viewer: buckets carry default convenience bindings (projectViewer -> legacyObjectReader), so a project
+# viewer could read the bootstrap state. Compute read access is all the main stack's plan needs.
 resource "google_project_iam_member" "plan_viewer" {
   project = var.project_id
-  role    = "roles/viewer"
+  role    = "roles/compute.viewer"
   member  = google_service_account.plan.member
+}
+
+resource "google_storage_bucket_iam_member" "plan_state_list" {
+  bucket = google_storage_bucket.tfstate.name
+  role   = google_project_iam_custom_role.state_list.id
+  member = google_service_account.plan.member
 }
 
 resource "google_storage_bucket_iam_member" "plan_state" {
   bucket = google_storage_bucket.tfstate.name
   role   = "roles/storage.objectViewer"
   member = google_service_account.plan.member
+  condition {
+    title      = "main-state-only"
+    expression = "resource.name.startsWith(\"${local.main_state_prefix}\")"
+  }
 }
 
 resource "google_storage_bucket_iam_member" "plan_artifacts" {

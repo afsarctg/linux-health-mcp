@@ -28,8 +28,10 @@ There are two stacks:
   before anything else), the APIs, the two buckets, the network and firewall, the three service accounts and the
   Workload Identity pool. The firewall lives here deliberately. The CI identity cannot create or change firewall rules,
   networks, addresses, routers (NAT), buckets, project IAM or service-account keys, so a compromised workflow cannot
-  open a port or add a billable resource. This was tested with `testIamPermissions` as lhm-deploy: it is granted
-  `compute.instances.create/get/setMetadata` and nothing else among the permissions tested.
+  open a port or add a billable resource. Its VM rights are a custom role (`lhmVmDeployer`: create, get, delete,
+  set metadata/labels/tags/service account, start and stop instances; create, get and delete disks), bound with an IAM
+  condition to the instance and boot disk named `lhm-1`. It has no `addAccessConfig`, `setMachineType` or
+  `attachDisk`. On the state bucket, CI can touch only objects under `main/`, never the bootstrap state.
 - `infra/main/` is applied by CI (or locally): the VM, its startup script and the wheel objects. The cost guardrails
   are constants in code, not variables: `e2-micro`, `pd-standard`, 10 GB, STANDARD provisioning, no `access_config`.
   The zone and region are validated against the three Always Free regions.
@@ -80,8 +82,9 @@ internet. It is not used here because github.com has no IPv6 and the design goal
 | Threat | Control |
 |---|---|
 | Stolen CI credential | None to steal: OIDC tokens are short-lived and minted per job. 0 repository secrets, 0 SA keys (verify.sh checks every SA). |
-| Another repo, fork or branch deploys | The pool condition requires `repository == afsarctg/linux-health-mcp`, a pinned `repository_owner_id`, and sub = `...:environment:gcp` or `...:pull_request`. Environment `gcp` can be deployed only from `main`. Fork PRs get no OIDC token. |
-| Malicious PR runs `terraform plan` code | The planner SA is read-only (`roles/viewer` + object read), and the plan runs with `-lock=false`. |
+| Another repo, fork or branch deploys | The pool condition requires `repository == afsarctg/linux-health-mcp`, a pinned `repository_owner_id`, and either sub = `...:environment:gcp` with `ref == refs/heads/main`, or sub = `...:pull_request`. Environment `gcp` can be deployed only from `main`. Fork PRs get no OIDC token. |
+| Malicious PR runs `terraform plan` code | The planner SA is read-only: `roles/compute.viewer`, artifacts read, and main-state read. It does not get `roles/viewer`, because the buckets' default convenience binding lets every project viewer read objects, which would include the bootstrap state. The plan runs with `-lock=false`. |
+| CI reads or rewrites the bootstrap state (which defines CI's own rights) | State object grants are IAM-conditioned on `objects/main/`. A list-only custom role (`lhmStateList`) covers the backend's bucket-level list call. Tested: both SAs get 403 reading or writing `bootstrap/`, and 200 on `main/`. |
 | Compromised workflow opens a port or adds cost | The deployer cannot touch the firewall, network, IPs, NAT, buckets or IAM. The subnet role is custom (`compute.subnetworks.use` only), so it cannot attach an external IP. Budget alerts are the backstop. |
 | Internet attacks the VM | No public address. Ingress is allowed only from the IAP range on tcp/22; everything else is denied. SSH requires IAP + OS Login IAM. |
 | Supply chain (PyPI, uv) | Every wheel is sha256-pinned and checked twice (CI download, VM install). The install runs offline from our bucket. Actions are pinned to full SHAs. Terraform 1.17.3 is pinned, and providers are pinned by `.terraform.lock.hcl`. |
@@ -126,13 +129,22 @@ PASS/FAIL table:
 Before CI had run (the workflow requires a push), the CI identities were proven locally by impersonation, a permission
 granted only for the test and then removed:
 - `terraform plan` as lhm-plan (`-lock=false`) and as lhm-deploy both returned "No changes".
-- `terraform apply -replace` of the VM **as lhm-deploy** succeeded (destroy 55 s, create 24 s).
+- `terraform apply -replace` of the VM **as lhm-deploy** succeeded with the narrowed role (destroy 55 s, create 26 s).
+- Negative, as lhm-deploy:
+  - creating an instance named `lhm-2` got 403;
+  - reading `bootstrap/default.tfstate` and writing under `bootstrap/` got 403;
+  - creating a service-account key got 403;
+  - `testIamPermissions` granted none of firewall create/update, network/address/router/forwarding-rule create,
+    `useExternalIp`, `addAccessConfig`, `setMachineType`, `attachDisk`, bucket create, SA key create, or project
+    `setIamPolicy`.
 
 **First real finding.** On a fresh Debian 13 VM, the report said `critical: google-oslogin-cache.service is in failed
 state`. The unit's log says "Failure getting users, quitting", and the unit still fails when re-run after boot. SSH
 through OS Login works regardless, because the NSS module queries the metadata server live and the cache is only a
 fallback. Google's OS Login troubleshooting page calls the sibling message ("Failure getting groups") harmless at VM
-creation. The finding is left visible on purpose: the tool reports what is on the host and does not silence findings.
+creation. The finding is left visible on purpose: the tool reports what is on the host and does not silence findings. On a later rebuild
+(the third VM that day, after an OS Login user existed) the report was `worst=ok, findings=0`, which suggests the
+failure happens only at first boot.
 
 ## Destroy
 ```bash

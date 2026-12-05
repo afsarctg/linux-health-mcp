@@ -25,7 +25,9 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   attribute_condition = join(" && ", [
     "assertion.repository == '${var.github_repository}'",
     "assertion.repository_owner_id == '${var.github_repository_owner_id}'",
-    "(assertion.sub == '${local.sub_deploy}' || assertion.sub == '${local.sub_plan}')",
+    # deploy: environment gcp AND the run's ref is main (both claims are in GitHub's documented environment token
+    # example); plan: same-repo pull requests.
+    "((assertion.sub == '${local.sub_deploy}' && assertion.ref == 'refs/heads/main') || assertion.sub == '${local.sub_plan}')",
   ])
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
