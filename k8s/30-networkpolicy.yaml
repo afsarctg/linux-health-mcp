@@ -1,0 +1,11 @@
+# Default deny: no ingress to and no egress from any pod in the namespace (DNS included).
+# The workload needs no network at all (fixture mode). Enforcement depends on the CNI:
+# see docs/kubernetes.md for the measured result on kind's default CNI.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: lhm
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]

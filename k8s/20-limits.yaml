@@ -1,0 +1,25 @@
+# Namespace-wide caps so nothing here can starve the rest of the machine.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: lhm-quota
+  namespace: lhm
+spec:
+  hard:
+    pods: "5"
+    requests.cpu: 500m
+    requests.memory: 512Mi
+    limits.cpu: "1"
+    limits.memory: 1Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: lhm-defaults
+  namespace: lhm
+spec:
+  limits:
+    - type: Container
+      default: {cpu: 250m, memory: 256Mi}
+      defaultRequest: {cpu: 50m, memory: 64Mi}
+      max: {cpu: 250m, memory: 256Mi}

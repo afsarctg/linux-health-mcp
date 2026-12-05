@@ -1,0 +1,10 @@
+# kind cluster for linux-health-mcp (week 4). One node, API server on loopback only.
+# Create: kind create cluster --name lhm --config k8s/kind-config.yaml  (k8s/verify.sh does this for you)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: lhm
+networking:
+  apiServerAddress: "127.0.0.1"   # never listen on the LAN
+  apiServerPort: 16443            # fixed, explicit; stays clear of other local services
+nodes:
+  - role: control-plane           # single node: control plane also runs the workloads

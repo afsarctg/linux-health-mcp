@@ -1,0 +1,57 @@
+# Runs the test suite, proves the pod's own sandbox (uid, read-only root FS), then produces a
+# health report for a fixture host. Never touches the node: fixture mode only.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lhm-selftest
+  namespace: lhm
+  labels: {app: linux-health-mcp}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {app: linux-health-mcp}
+    spec:
+      serviceAccountName: lhm-runner
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534          # "nobody"; numeric so the kubelet can verify non-root
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: selftest
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never   # loaded with `kind load docker-image`; never pulled
+          env:
+            - {name: LHM_FIXTURE, value: /app/fixtures/disk_full}
+            - {name: HOME, value: /tmp}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              echo "UID=$(id -u)"
+              # Mount flag of / (ro/rw) and the errno of a real write attempt. "Permission denied" alone
+              # would only prove file ownership, not a read-only filesystem.
+              echo "ROOTFS=$(awk '$2=="/"{split($4,o,","); print o[1]}' /proc/mounts)"
+              echo "ROOTFS_WRITE=$(touch /.rootfs-probe 2>&1 && echo succeeded || true)"
+              /app/.venv/bin/pytest -q -p no:cacheprovider
+              echo "--- report $LHM_FIXTURE ---"
+              /app/.venv/bin/python -m linux_health_mcp.report "$LHM_FIXTURE"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 250m, memory: 256Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

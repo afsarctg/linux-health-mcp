@@ -1,0 +1,13 @@
+# MUST be rejected by Pod Security Admission in namespace lhm. verify.sh submits it with
+# --dry-run=server, so nothing is ever created even if the check were to fail.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: psa-should-reject
+  namespace: lhm
+spec:
+  containers:
+    - name: bad
+      image: linux-health-mcp:k8s
+      imagePullPolicy: Never
+      securityContext: {privileged: true}

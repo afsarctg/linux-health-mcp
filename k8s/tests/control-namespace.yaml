@@ -1,0 +1,9 @@
+# Control group for the egress test: same restricted PSA, but NO NetworkPolicy.
+# If the probe cannot connect here either, a "blocked" result in lhm proves nothing.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lhm-control
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

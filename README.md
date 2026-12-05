@@ -46,20 +46,29 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 81 tests
+uv run pytest -q                                   # 85 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + mutation checks + agent evals
 uv run python evals/mutation_check.py              # 11 safeguards broken one by one; all must be caught
 LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
+uv run python -m linux_health_mcp.report fixtures/disk_full  # one-shot JSON health report of a fixture host
 uv run linux-health-mcp                            # serve THIS host (read-only commands only)
 ```
 Add to an MCP client (e.g. Claude Code): `claude mcp add linux-health -- uv --directory /path/to/linux-health-mcp run linux-health-mcp`
+
+## Kubernetes
+`./k8s/verify.sh` runs the suite and a fixture report as a hardened Job on a local one-node kind cluster (API server on
+127.0.0.1 only) and asserts 10 properties: non-root uid, read-only root FS (mount flag + failed write), no service
+account token or RBAC, Pod Security Admission `restricted` rejecting a privileged pod, and default-deny NetworkPolicy
+egress blocked (measured against a control namespace: kind's default CNI does enforce it). `./k8s/teardown.sh` removes
+the cluster. Details, measured output and CKA practice exercises: `docs/kubernetes.md`.
 
 ## Roadmap
 - Week 2 (done): agent eval harness + local release gate; CI workflow ready for publication.
 - Week 3 (done): audit trail (`LHM_AUDIT=/path/audit.jsonl`: every tool call + command, no raw output, fails closed);
   control experiment (quarantine on vs off, 60 runs, two models, with a positive-control attack); case study `docs/case-study-agent-harness.md`.
-- Week 4: run on Kubernetes (k3s).
+- Week 4 (done): run on Kubernetes, on kind instead of k3s (no systemd service, no system-wide install, removable
+  with one command); hardened Job + `k8s/verify.sh` 10/10 checks, negative-tested (`docs/kubernetes.md`).
 
 ## How this was built
 Designed, specified, tested and reviewed by Afsar Ahmed; implementation by AI coding agents (Claude Code) working to
