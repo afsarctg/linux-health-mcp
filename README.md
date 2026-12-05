@@ -64,3 +64,6 @@ Add to an MCP client (e.g. Claude Code): `claude mcp add linux-health -- uv --di
 ## How this was built
 Designed, specified, tested and reviewed by Afsar Ahmed; implementation by AI coding agents (Claude Code) working to
 that specification. Mutation checks confirm the tests fail when thresholds or the allowlist gate are broken.
+
+## License and security
+MIT (see LICENSE). Report vulnerabilities privately; see SECURITY.md.
