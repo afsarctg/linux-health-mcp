@@ -8,7 +8,7 @@ service-account key exists anywhere (the workflow has not run on GitHub yet; its
 
 ## Architecture
 ```
-GitHub Actions ──OIDC token──> Google STS (pool "github": this repo only; env "gcp" or pull requests)
+GitHub Actions ──OIDC token──> Google STS (pool "github": repo id pinned; env "gcp" on main, or PRs)
    │                                │ short-lived token
    │ terraform plan/apply           v
    │                         lhm-deploy SA (env gcp, main only)   lhm-plan SA (PRs, read-only)
@@ -82,7 +82,7 @@ internet. It is not used here because github.com has no IPv6 and the design goal
 | Threat | Control |
 |---|---|
 | Stolen CI credential | None to steal: OIDC tokens are short-lived and minted per job. 0 repository secrets, 0 SA keys (verify.sh checks every SA). |
-| Another repo, fork or branch deploys | The pool condition requires `repository == afsarctg/linux-health-mcp`, a pinned `repository_owner_id`, and either sub = `...:environment:gcp` with `ref == refs/heads/main`, or sub = `...:pull_request`. Environment `gcp` can be deployed only from `main`. Fork PRs get no OIDC token. |
+| Another repo, fork or branch deploys | The pool condition pins the numeric `repository_id` and `repository_owner_id` (rename-proof) and accepts only two kinds of token: a `gcp` environment job whose `ref` is `refs/heads/main` (role `deploy`), or a pull-request job (role `plan`). The role is derived from the sub's suffix, which is the same in GitHub's classic `repo:OWNER/REPO:...` format and its newer `repo:OWNER@ID/REPO@ID:...` format (this repo uses the newer one). The service accounts are bound to `principalSet://.../attribute.ci_role/deploy` and `.../plan`. The CEL was tested against 10 sample tokens, including both formats, another branch, another environment, other IDs and an `xgcp` suffix trick. Environment `gcp` can be deployed only from `main`. Fork PRs get no OIDC token. |
 | Malicious PR runs `terraform plan` code | The planner SA is read-only: `roles/compute.viewer`, artifacts read, and main-state read. It does not get `roles/viewer`, because the buckets' default convenience binding lets every project viewer read objects, which would include the bootstrap state. The plan runs with `-lock=false`. |
 | CI reads or rewrites the bootstrap state (which defines CI's own rights) | State object grants are IAM-conditioned on `objects/main/`. A list-only custom role (`lhmStateList`) covers the backend's bucket-level list call. Tested: both SAs get 403 reading or writing `bootstrap/`, and 200 on `main/`. |
 | Compromised workflow opens a port or adds cost | The deployer cannot touch the firewall, network, IPs, NAT, buckets or IAM. The subnet role is custom (`compute.subnetworks.use` only), so it cannot attach an external IP. Budget alerts are the backstop. |

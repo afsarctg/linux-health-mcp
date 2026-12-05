@@ -18,9 +18,10 @@ variable "region" {
   }
 }
 
-variable "github_repository" {
-  type    = string
-  default = "afsarctg/linux-health-mcp"
+variable "github_repository_id" {
+  description = "Numeric GitHub repository id (gh api repos/OWNER/REPO --jq .id): survives renames, cannot be squatted."
+  type        = string
+  default     = "1484359592"
 }
 
 variable "github_repository_owner_id" {

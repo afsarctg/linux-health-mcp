@@ -7,6 +7,8 @@ P="${GCP_PROJECT_ID:?set GCP_PROJECT_ID}"
 ZONE="${GCP_ZONE:-us-central1-a}"
 VM="${LHM_VM:-lhm-1}"
 REPO="afsarctg/linux-health-mcp"
+REPO_ID="1484359592"
+OWNER_ID="84567138"
 export CLOUDSDK_CORE_PROJECT="$P"
 rows=() ; fails=0
 check() { # name, PASS|FAIL, detail
@@ -86,7 +88,7 @@ done
 [ "$keys" = 0 ] && check "no user-managed SA keys" PASS "0 keys" || check "no user-managed SA keys" FAIL "$keys keys"
 
 cond=$(gcloud iam workload-identity-pools providers describe github-oidc --location=global --workload-identity-pool=github --format='value(attributeCondition)')
-case "$cond" in *"assertion.repository == '$REPO'"*"environment:gcp"*) check "WIF limited to repo + env gcp/PR" PASS "$REPO";; *) check "WIF limited to repo + env gcp/PR" FAIL "$cond";; esac
+case "$cond" in *"assertion.repository_id == '$REPO_ID'"*"repository_owner_id == '$OWNER_ID'"*"endsWith(':environment:gcp')"*"refs/heads/main"*) check "WIF limited to repo + env gcp/PR" PASS "$REPO (id $REPO_ID)";; *) check "WIF limited to repo + env gcp/PR" FAIL "$cond";; esac
 
 printf '%-4s | %-38s | %s\n' RES CHECK DETAIL; printf -- '-----+----------------------------------------+---------\n'
 printf '%s\n' "${rows[@]}"
