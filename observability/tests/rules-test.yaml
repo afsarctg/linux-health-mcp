@@ -1,0 +1,87 @@
+# promtool unit tests for the DEPLOYED rule files (verify.sh copies this into the Prometheus pod and runs
+# `promtool test rules` there, against /etc/config/*.yml from the live ConfigMap).
+# They cover the branches the live forced tests cannot reach quickly, e.g. "last success 15+ minutes ago".
+# Times: promtool starts at t=0; kube-state-metrics *_time series hold unix seconds.
+rule_files:
+  - /etc/config/recording_rules.yml
+  - /etc/config/alerting_rules.yml
+evaluation_interval: 15s
+
+tests:
+  - name: latest run failed after a success -> HealthReportFailed fires
+    interval: 1m
+    input_series:
+      - {series: 'kube_job_status_start_time{namespace="lhm",job_name="lhm-health-report-1"}', values: '60x10'}
+      - {series: 'kube_job_complete{namespace="lhm",job_name="lhm-health-report-1",condition="true"}', values: '1x10'}
+      - {series: 'kube_job_status_completion_time{namespace="lhm",job_name="lhm-health-report-1"}', values: '65x10'}
+      - {series: 'kube_job_status_start_time{namespace="lhm",job_name="lhm-health-report-2"}', values: '120x10'}
+      - {series: 'kube_job_failed{namespace="lhm",job_name="lhm-health-report-2",condition="true"}', values: '1x10'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HealthReportFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, workload: lhm-health-report}
+            exp_annotations:
+              summary: The latest linux-health-mcp health-report run failed
+              description: 'A health-report Job in namespace lhm failed after the last successful run. Logs: Grafana Explore, {namespace="lhm"} |~ "^(error:|Traceback)".'
+      - eval_time: 5m
+        alertname: HealthReportStale
+        exp_alerts: []
+
+  - name: a newer run succeeded after the failure -> HealthReportFailed clears
+    interval: 1m
+    input_series:
+      - {series: 'kube_job_status_start_time{namespace="lhm",job_name="lhm-health-report-2"}', values: '120x10'}
+      - {series: 'kube_job_failed{namespace="lhm",job_name="lhm-health-report-2",condition="true"}', values: '1x10'}
+      - {series: 'kube_job_status_start_time{namespace="lhm",job_name="lhm-health-report-3"}', values: '180x10'}
+      - {series: 'kube_job_complete{namespace="lhm",job_name="lhm-health-report-3",condition="true"}', values: '1x10'}
+      - {series: 'kube_job_status_completion_time{namespace="lhm",job_name="lhm-health-report-3"}', values: '185x10'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HealthReportFailed
+        exp_alerts: []
+
+  - name: failures only, never a success -> both alerts fire
+    interval: 1m
+    input_series:
+      - {series: 'kube_job_status_start_time{namespace="lhm",job_name="lhm-health-report-1"}', values: '60x10'}
+      - {series: 'kube_job_failed{namespace="lhm",job_name="lhm-health-report-1",condition="true"}', values: '1x10'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HealthReportFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, workload: lhm-health-report}
+            exp_annotations:
+              summary: The latest linux-health-mcp health-report run failed
+              description: 'A health-report Job in namespace lhm failed after the last successful run. Logs: Grafana Explore, {namespace="lhm"} |~ "^(error:|Traceback)".'
+      - eval_time: 5m
+        alertname: HealthReportStale
+        exp_alerts:
+          - exp_labels: {severity: warning, workload: lhm-health-report}
+            exp_annotations:
+              summary: No successful linux-health-mcp health report for 15 minutes
+              description: The CronJob lhm/lhm-health-report has not completed a successful run in 15 minutes (suspended, failing, or not scheduled).
+
+  - name: last success ages past 15 minutes -> HealthReportStale fires (after for 1m), not before
+    interval: 1m
+    input_series:
+      - {series: 'kube_job_status_start_time{namespace="lhm",job_name="lhm-health-report-1"}', values: '60x30'}
+      - {series: 'kube_job_complete{namespace="lhm",job_name="lhm-health-report-1",condition="true"}', values: '1x30'}
+      - {series: 'kube_job_status_completion_time{namespace="lhm",job_name="lhm-health-report-1"}', values: '65x30'}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HealthReportStale
+        exp_alerts: []
+      - eval_time: 16m      # age 895 s: still under the 900 s threshold
+        alertname: HealthReportStale
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HealthReportStale
+        exp_alerts:
+          - exp_labels: {severity: warning, workload: lhm-health-report}
+            exp_annotations:
+              summary: No successful linux-health-mcp health report for 15 minutes
+              description: The CronJob lhm/lhm-health-report has not completed a successful run in 15 minutes (suspended, failing, or not scheduled).
+      - eval_time: 20m
+        alertname: HealthReportFailed
+        exp_alerts: []

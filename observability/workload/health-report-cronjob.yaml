@@ -1,0 +1,57 @@
+# The observed workload: a fixture health report every 5 minutes, in the hardened `lhm` namespace
+# (Pod Security "restricted", default-deny NetworkPolicy, no service-account token). Fixture mode only:
+# it never inspects the node. Signals: kube-state-metrics (Job success/failure, start/completion time)
+# and its log lines (shipped to Loki by Alloy). The server itself exports no metrics and none are invented.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: lhm-health-report
+  namespace: lhm
+  labels: {app: lhm-health-report}
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    metadata:
+      labels: {app: lhm-health-report}
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        metadata:
+          labels: {app: lhm-health-report}
+        spec:
+          serviceAccountName: lhm-runner
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: report
+              image: linux-health-mcp:k8s
+              imagePullPolicy: Never
+              env:
+                - {name: LHM_FIXTURE, value: /app/fixtures/disk_full}
+                - {name: HOME, value: /tmp}
+              command: ["/app/.venv/bin/python", "-m", "linux_health_mcp.report"]
+              args: ["$(LHM_FIXTURE)"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                privileged: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 250m, memory: 192Mi}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: tmp
+              emptyDir: {sizeLimit: 16Mi}

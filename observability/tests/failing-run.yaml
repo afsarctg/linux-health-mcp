@@ -1,0 +1,47 @@
+# Forced failure for the HealthReportFailed alert test (observability/verify.sh). Same pod spec as the
+# CronJob's runs, but pointed at a fixture that does not exist: the report prints
+# "error: fixture scenario not found: ..." and exits 2, so the Job fails. Fixture mode only.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lhm-health-report-forced-fail
+  namespace: lhm
+  labels: {app: lhm-health-report, test: forced-fail}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels: {app: lhm-health-report, test: forced-fail}
+    spec:
+      serviceAccountName: lhm-runner
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: report
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          env:
+            - {name: LHM_FIXTURE, value: /app/fixtures/does-not-exist}
+            - {name: HOME, value: /tmp}
+          command: ["/app/.venv/bin/python", "-m", "linux_health_mcp.report"]
+          args: ["$(LHM_FIXTURE)"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 192Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}

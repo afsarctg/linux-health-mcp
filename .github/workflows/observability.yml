@@ -1,0 +1,79 @@
+# End-to-end observability proof on a throwaway kind cluster: k8s/verify.sh (hardened Job, 10 security checks),
+# then observability/up.sh (Prometheus + kube-state-metrics, Loki, Alloy, Grafana; pinned charts and images) and
+# observability/verify.sh (targets, Grafana API, Loki logs, each alert forced to fire and to clear).
+# The PASS/FAIL tables are uploaded as an artifact. Hardened: read-only token, actions pinned to full commit SHAs,
+# no persisted git credentials, tools downloaded at pinned versions and checked against pinned sha256 sums, timeout.
+name: observability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"   # weekly, Monday 03:17 UTC
+  push:
+    branches: [main]
+    paths:
+      - "observability/**"
+      - "k8s/**"
+      - ".github/workflows/observability.yml"
+permissions:
+  contents: read
+concurrency:
+  group: observability-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KIND_VERSION: v0.33.0
+      KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+      KUBECTL_VERSION: v1.37.3
+      KUBECTL_SHA256: 9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c
+      HELM_VERSION: v4.2.0
+      HELM_TGZ_SHA256: 97dbeb971be4ac4b27e3839976d9564c0fb35c6f3b1da89dd1e292d236af4096
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install kind, kubectl, helm (pinned versions, sha256-verified)
+        run: |
+          mkdir -p "$HOME/.local/bin" /tmp/tools && cd /tmp/tools
+          curl -fsSLo kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  kind" | sha256sum -c -
+          curl -fsSLo kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  kubectl" | sha256sum -c -
+          curl -fsSLo helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_TGZ_SHA256}  helm.tgz" | sha256sum -c -
+          tar -xzf helm.tgz linux-amd64/helm
+          install -m 0755 kind kubectl linux-amd64/helm "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: k8s/verify.sh (creates the kind cluster, hardened Job, 10 checks)
+        run: ./k8s/verify.sh 2>&1 | tee k8s-verify.txt
+
+      - name: observability/up.sh
+        run: ./observability/up.sh
+
+      - name: observability/verify.sh
+        run: VERIFY_OUT=observability-verify.txt ./observability/verify.sh
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          export KUBECONFIG="$HOME/.kube/kind-lhm.yaml"
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true
+          kubectl -n monitoring describe pods | tail -120 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: verify-tables
+          path: |
+            k8s-verify.txt
+            observability-verify.txt
+          if-no-files-found: warn
+          retention-days: 30

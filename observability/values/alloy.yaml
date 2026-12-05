@@ -1,0 +1,118 @@
+# grafana/alloy chart 1.16.0 (pinned in observability/up.sh). Log shipper: Grafana Alloy, not Promtail
+# (Promtail is end of life since 2026-03-02 per the Loki docs; see docs/observability.md).
+#
+# One Alloy pod (a Deployment, not a DaemonSet) that reads container logs THROUGH THE KUBERNETES API
+# (loki.source.kubernetes). That needs no hostPath mount of /var/log, so the monitoring namespace can stay
+# Pod Security "restricted". RBAC is narrowed to read pods and pod logs in namespace lhm only
+# (the chart default is a ClusterRole that can also read Secrets and ConfigMaps cluster-wide).
+
+image:
+  registry: docker.io
+  repository: grafana/alloy
+  tag: v1.22.0
+
+crds:
+  create: false                # PodLogs CRD not used
+
+controller:
+  type: deployment
+  replicas: 1
+  volumes:
+    extra:
+      - name: tmp
+        emptyDir: {sizeLimit: 256Mi}
+
+rbac:
+  create: true
+  namespaces: [lhm]            # Role + RoleBinding in lhm only; no ClusterRole for namespaced resources
+  rules:
+    - apiGroups: [""]
+      resources: ["pods", "pods/log"]
+      verbs: ["get", "list", "watch"]
+  clusterRules: []
+
+global:
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 473
+    runAsGroup: 473
+    fsGroup: 473
+    seccompProfile: {type: RuntimeDefault}
+
+configReloader:
+  image:
+    registry: quay.io
+    repository: prometheus-operator/prometheus-config-reloader
+    tag: v0.94.2
+  resources:
+    requests: {cpu: 5m, memory: 16Mi}
+    limits: {cpu: 50m, memory: 32Mi}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+    seccompProfile: {type: RuntimeDefault}
+
+alloy:
+  enableReporting: false       # no usage reporting to grafana.com
+  storagePath: /tmp/alloy
+  mounts:
+    varlog: false
+    dockercontainers: false
+    extra:
+      - name: tmp            # storagePath (WAL/positions); the root filesystem is read-only
+        mountPath: /tmp
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+    seccompProfile: {type: RuntimeDefault}
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 250m, memory: 192Mi}
+  configMap:
+    content: |
+      // Discover pods in namespace lhm only.
+      discovery.kubernetes "lhm_pods" {
+        role = "pod"
+        namespaces {
+          names = ["lhm"]
+        }
+      }
+
+      // Keep a few useful labels. job_name = the Kubernetes Job that owns the pod (one value per run).
+      discovery.relabel "lhm_pods" {
+        targets = discovery.kubernetes.lhm_pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_job_name"]
+          target_label  = "job_name"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      // Tail logs via the API server (pods/log): no hostPath, no privileged pod.
+      loki.source.kubernetes "lhm_pods" {
+        targets    = discovery.relabel.lhm_pods.output
+        forward_to = [loki.write.local.receiver]
+      }
+
+      loki.write "local" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }

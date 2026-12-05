@@ -6,3 +6,5 @@ evals/*.log
 .env
 .env.*
 *.jsonl
+k8s-verify.txt
+observability-verify.txt

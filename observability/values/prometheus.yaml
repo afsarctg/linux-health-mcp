@@ -1,0 +1,132 @@
+# prometheus-community/prometheus chart 31.0.2 (pinned in observability/up.sh).
+# Light configuration for a shared workstation: Prometheus server + kube-state-metrics only.
+# No Alertmanager (Prometheus itself evaluates the alert rules; their state is read from /api/v1/alerts),
+# no node-exporter (needs hostPID/hostNetwork/hostPath, i.e. a privileged namespace), no pushgateway.
+# Every image tag is pinned; every container has requests + limits; every pod passes PSA "restricted".
+
+alertmanager:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+configmapReload:
+  prometheus:
+    image:
+      repository: quay.io/prometheus-operator/prometheus-config-reloader
+      tag: v0.95.2
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+    resources:
+      requests: {cpu: 5m, memory: 16Mi}
+      limits: {cpu: 50m, memory: 32Mi}
+
+server:
+  image:
+    repository: quay.io/prometheus/prometheus
+    tag: v3.16.0
+  global:
+    scrape_interval: 15s
+    evaluation_interval: 15s
+  retention: 6h            # practice stack: short retention keeps memory and disk small
+  persistentVolume:
+    enabled: false         # emptyDir: data is lost on pod restart (acceptable for a test bed)
+  emptyDir:
+    sizeLimit: 1Gi
+  securityContext:
+    runAsUser: 65534
+    runAsNonRoot: true
+    runAsGroup: 65534
+    fsGroup: 65534
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+
+kube-state-metrics:
+  image:
+    registry: registry.k8s.io
+    repository: kube-state-metrics/kube-state-metrics
+    tag: v2.20.0
+  # Only the object types the dashboard and rules need (fewer series, less memory).
+  collectors: [cronjobs, jobs, pods, namespaces, nodes, deployments, statefulsets, daemonsets]
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 100m, memory: 128Mi}
+
+# Scrape only what this stack needs. The chart's other default jobs are switched off.
+scrapeConfigs:
+  kubernetes-api-servers: {enabled: false}
+  kubernetes-nodes: {enabled: false}
+  kubernetes-service-endpoints-slow: {enabled: false}
+  prometheus-pushgateway: {enabled: false}
+  kubernetes-services: {enabled: false}
+  kubernetes-pods: {enabled: false}
+  kubernetes-pods-slow: {enabled: false}
+  # kept: prometheus (self), kubernetes-nodes-cadvisor (per-container memory/CPU, used to MEASURE this
+  # stack's RAM), kubernetes-service-endpoints (annotation-driven: picks up kube-state-metrics and CoreDNS).
+  kubernetes-nodes-cadvisor:
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_(memory_working_set_bytes|cpu_usage_seconds_total|spec_memory_limit_bytes)
+        action: keep
+  grafana:
+    static_configs:
+      - targets: [grafana.monitoring.svc:80]
+  loki:
+    static_configs:
+      - targets: [loki.monitoring.svc:3100]
+  alloy:
+    static_configs:
+      - targets: [alloy.monitoring.svc:12345]
+
+serverFiles:
+  # Recording rules turn per-Job kube-state-metrics series into a few label-free numbers per workload.
+  # Signal source: kube-state-metrics Job objects (the server itself exports no metrics; none are invented).
+  # A Job's completionTime is set by Kubernetes only when the Job SUCCEEDS.
+  recording_rules.yml:
+    groups:
+      - name: lhm-health-report.records
+        rules:
+          - record: lhm_health_report:last_success_start_time
+            expr: |
+              max(kube_job_status_start_time{namespace="lhm",job_name=~"lhm-health-report-.+"}
+                and on (job_name) (kube_job_complete{namespace="lhm",job_name=~"lhm-health-report-.+",condition="true"} == 1))
+          - record: lhm_health_report:last_failure_start_time
+            expr: |
+              max(kube_job_status_start_time{namespace="lhm",job_name=~"lhm-health-report-.+"}
+                and on (job_name) (kube_job_failed{namespace="lhm",job_name=~"lhm-health-report-.+",condition="true"} == 1))
+          - record: lhm_health_report:last_success_completion_time
+            expr: max(kube_job_status_completion_time{namespace="lhm",job_name=~"lhm-health-report-.+"})
+  alerting_rules.yml:
+    groups:
+      - name: lhm-health-report.alerts
+        rules:
+          - alert: HealthReportFailed
+            # The most recent run failed: a failed run started after the last successful one
+            # (or runs have failed and none has succeeded). Clears when a newer run succeeds.
+            expr: |
+              (lhm_health_report:last_failure_start_time > lhm_health_report:last_success_start_time)
+              or (lhm_health_report:last_failure_start_time unless on () lhm_health_report:last_success_start_time)
+            for: 0m
+            labels: {severity: critical, workload: lhm-health-report}
+            annotations:
+              summary: The latest linux-health-mcp health-report run failed
+              description: 'A health-report Job in namespace lhm failed after the last successful run. Logs: Grafana Explore, {namespace="lhm"} |~ "^(error:|Traceback)".'
+          - alert: HealthReportStale
+            # No successful run for 15 minutes (the CronJob runs every 5), or no successful run on record at all.
+            expr: |
+              (time() - lhm_health_report:last_success_completion_time > 900)
+              or absent(lhm_health_report:last_success_completion_time)
+            for: 1m
+            labels: {severity: warning, workload: lhm-health-report}
+            annotations:
+              summary: No successful linux-health-mcp health report for 15 minutes
+              description: The CronJob lhm/lhm-health-report has not completed a successful run in 15 minutes (suspended, failing, or not scheduled).

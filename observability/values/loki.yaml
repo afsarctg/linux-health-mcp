@@ -1,0 +1,74 @@
+# grafana-community/loki chart 21.6.6 (pinned in observability/up.sh). The open-source Loki chart is maintained in
+# the grafana-community/helm-charts repository (Grafana docs, "Install the Loki Helm chart").
+# Monolithic (single binary), filesystem storage on an emptyDir, 24h retention, single tenant,
+# no gateway, no memcached caches, no canary: the smallest Loki that answers LogQL for a test bed.
+
+deploymentMode: Monolithic
+
+loki:
+  image:
+    registry: docker.io
+    repository: grafana/loki
+    tag: 3.7.11
+  auth_enabled: false          # single tenant; reachable only inside the cluster / via port-forward
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2024-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: {prefix: loki_index_, period: 24h}
+  limits_config:
+    retention_period: 24h
+    reject_old_samples: true
+    reject_old_samples_max_age: 168h
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  analytics:
+    reporting_enabled: false   # no usage reporting to grafana.com
+  podSecurityContext:
+    fsGroup: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities: {drop: [ALL]}
+    seccompProfile: {type: RuntimeDefault}
+
+singleBinary:
+  replicas: 1
+  sidecar: false               # no rules sidecar
+  persistence:
+    enabled: false             # chart mounts an emptyDir at /var/loki: logs are lost on pod restart (fine for a test bed)
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 384Mi}
+
+rbac:
+  namespaced: true             # no ClusterRole (the chart's is empty anyway with the sidecar off)
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+memcached:
+  enabled: false
+sidecar:
+  rules:
+    enabled: false
+read: {replicas: 0}
+write: {replicas: 0}
+backend: {replicas: 0}

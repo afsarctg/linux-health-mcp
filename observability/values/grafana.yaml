@@ -1,0 +1,86 @@
+# grafana-community/grafana chart 14.7.1 (pinned in observability/up.sh). The Grafana Helm chart is maintained
+# in the grafana-community/helm-charts repository (Grafana docs, "Deploy Grafana using Helm Charts").
+# Datasources and the dashboard are provisioned from files: nothing is clicked together in the UI.
+# The dashboard JSON (observability/dashboards/health-report.json) is put in ConfigMap grafana-dashboard-health-report
+# by up.sh and mounted read-only into the default provider path (no download init container).
+
+image:
+  registry: docker.io
+  repository: grafana/grafana
+  tag: 13.3.2-distroless   # pinned; distroless = no shell or package manager in the image
+
+testFramework:
+  enabled: false
+rbac:
+  create: false            # Grafana needs no Kubernetes API access (sidecars are off)
+persistence:
+  enabled: false           # no PVC and no root init container (initChownData only runs with persistence)
+initChownData:
+  enabled: false
+sidecar:
+  dashboards: {enabled: false}
+  datasources: {enabled: false}
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 472
+  runAsGroup: 472
+  fsGroup: 472
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  privileged: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+  seccompProfile: {type: RuntimeDefault}
+
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {cpu: 500m, memory: 384Mi}   # 256Mi was OOMKilled at start-up (measured, Grafana 13.3.2)
+
+# Admin password: the chart generates a random one into Secret monitoring/grafana (read it with kubectl, see docs).
+grafana.ini:
+  analytics:
+    reporting_enabled: false   # no usage reporting to grafana.com
+    check_for_updates: false
+    check_for_plugin_updates: false
+  plugins:
+    preinstall_disabled: true  # no plugin downloads from grafana.com at start-up
+  news:
+    news_feed_enabled: false
+  users:
+    allow_sign_up: false
+  auth.anonymous:
+    enabled: false
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus-server.monitoring.svc:80
+        isDefault: true
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.monitoring.svc:3100
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        orgId: 1
+        folder: linux-health-mcp
+        type: file
+        disableDeletion: true
+        editable: false
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+dashboardsConfigMaps:
+  default: grafana-dashboard-health-report

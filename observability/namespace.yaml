@@ -1,0 +1,53 @@
+# Namespace for the monitoring stack, separate from the app namespace `lhm`.
+# Pod Security "restricted" is ENFORCED here too: no exporter in this stack needs host access
+# (no node-exporter; Alloy reads logs through the API server instead of a hostPath mount).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Hard cap: the whole stack can never claim more than this, whatever a chart default says.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: monitoring-quota
+  namespace: monitoring
+spec:
+  hard:
+    pods: "10"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "3"
+    limits.memory: 2Gi
+---
+# Defaults for any container a chart leaves without resources (all of ours set them explicitly).
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: monitoring-defaults
+  namespace: monitoring
+spec:
+  limits:
+    - type: Container
+      default: {cpu: 100m, memory: 64Mi}
+      defaultRequest: {cpu: 10m, memory: 32Mi}
+      max: {cpu: 500m, memory: 512Mi}
+---
+# Ingress only from pods in this namespace (Grafana -> Prometheus/Loki, Alloy -> Loki, Prometheus scrapes).
+# kubectl port-forward is tunnelled by the kubelet and is not subject to NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: same-namespace-ingress-only
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}

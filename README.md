@@ -67,12 +67,21 @@ account token or RBAC, Pod Security Admission `restricted` rejecting a privilege
 egress blocked (measured against a control namespace: kind's default CNI does enforce it). `./k8s/teardown.sh` removes
 the cluster. Details, measured output and CKA practice exercises: `docs/kubernetes.md`.
 
+**Observability:** `./observability/up.sh` adds Prometheus + kube-state-metrics, Loki, Grafana Alloy (log shipping;
+Promtail is end of life) and Grafana to that cluster, all pinned and Pod-Security `restricted`, plus a CronJob that runs
+a fixture health report every 5 minutes. `./observability/verify.sh` checks targets, the provisioned SLO dashboard and
+Loki logs through the APIs, then forces both alerts (`HealthReportFailed`, `HealthReportStale`) to fire and to clear,
+and unit-tests the rules with promtool (plus a mutation check). The same flow runs in GitHub Actions
+(`.github/workflows/observability.yml`). Details, measured RAM and PromQL/LogQL exercises: `docs/observability.md`.
+
 ## Roadmap
 - Week 2 (done): agent eval harness + local release gate; CI workflow ready for publication.
 - Week 3 (done): audit trail (`LHM_AUDIT=/path/audit.jsonl`: every tool call + command, no raw output, fails closed);
   control experiment (quarantine on vs off, 60 runs, two models, with a positive-control attack); case study `docs/case-study-agent-harness.md`.
 - Week 4 (done): run on Kubernetes, on kind instead of k3s (no systemd service, no system-wide install, removable
   with one command); hardened Job + `k8s/verify.sh` 10/10 checks, negative-tested (`docs/kubernetes.md`).
+- E2 (done locally; CI workflow not yet run on GitHub): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
+  dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
 
 ## How this was built
 Designed, specified, tested and reviewed by Afsar Ahmed; implementation by AI coding agents (Claude Code) working to
