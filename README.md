@@ -95,7 +95,7 @@ labs, not real incidents. Index and timed practice method: `docs/labs.md`.
   control experiment (quarantine on vs off, 60 runs, two models, with a positive-control attack); case study `docs/case-study-agent-harness.md`.
 - Week 4 (done): run on Kubernetes, on kind instead of k3s (no systemd service, no system-wide install, removable
   with one command); hardened Job + `k8s/verify.sh` 10/10 checks, negative-tested (`docs/kubernetes.md`).
-- R1 (done locally; CI workflow not yet run on GitHub): troubleshooting labs, 8/8 PASS in `labs/run-all.sh` (`docs/labs.md`).
+- R1 (done; CI proven on GitHub, run 47561033261): troubleshooting labs, 8/8 PASS in `labs/run-all.sh` (`docs/labs.md`).
 - E2 (done; CI proven on GitHub, run 47528209834): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
   dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
 - P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
