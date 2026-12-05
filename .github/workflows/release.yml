@@ -1,0 +1,58 @@
+# Release: push a tag vX.Y.Z -> test, build sdist + wheel, publish to PyPI via Trusted Publishing (OIDC, no stored token).
+# Hardened: actions pinned to full commit SHAs, read-only token by default, id-token: write ONLY on the publish job,
+# no persisted git credentials, no build cache (release builds start clean), GitHub environment `pypi` (add required
+# reviewers there for a manual approval step). PyPI attestations are on by default with Trusted Publishing.
+# Steps for each release: docs/RELEASING.md
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Tag must match pyproject and server.json versions
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          py=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          sj=$(python3 -c 'import json;d=json.load(open("server.json"));print(d["version"]);assert all(p["version"]==d["version"] for p in d["packages"])')
+          echo "tag=$TAG pyproject=$py server.json=$sj"
+          test "$TAG" = "v$py" && test "$py" = "$sj"
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest -q
+      - run: uv build
+      - run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/linux-health-mcp
+    permissions:
+      id-token: write # mandatory for Trusted Publishing; this job only
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

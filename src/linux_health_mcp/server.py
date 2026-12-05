@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from . import parsers
 from .sanitize import display_mount, safe_excerpt, safe_name
 import functools
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
 
 from .audit import AuditingExecutor, AuditLog, ToolCall, audit_from_env
 from .executor import Executor, executor_from_env
@@ -87,7 +88,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
     log = audit or audit_from_env()
     if log:
         ex = AuditingExecutor(ex, log)
-    mcp = MCPServer("linux-health")
+    mcp = MCPServer("linux-health", version=_server_version())
 
     def tool(fn):
         """Register fn as an MCP tool, wrapped so every call is audited (when auditing is on)."""
@@ -214,6 +215,13 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         return out
 
     return mcp
+
+
+def _server_version() -> str:
+    try:
+        return _pkg_version("linux-health-mcp")  # single source: pyproject.toml
+    except PackageNotFoundError:
+        return "0+unknown"
 
 
 def main() -> None:

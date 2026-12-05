@@ -1,5 +1,7 @@
 # linux-health-mcp
 
+<!-- mcp-name: io.github.afsarctg/linux-health-mcp -->
+
 Read-only Linux health tools for AI agents, over the Model Context Protocol (MCP). An agent can ask "what is wrong with this
 host?" and get structured findings with evidence: failed services, crash loops, disk and inode pressure, low memory or overload,
 and noisy error logs. It cannot change anything.
@@ -54,7 +56,9 @@ LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host
 uv run python -m linux_health_mcp.report fixtures/disk_full  # one-shot JSON health report of a fixture host
 uv run linux-health-mcp                            # serve THIS host (read-only commands only)
 ```
-Add to an MCP client (e.g. Claude Code): `claude mcp add linux-health -- uv --directory /path/to/linux-health-mcp run linux-health-mcp`
+Add to an MCP client (e.g. Claude Code) from PyPI: `claude mcp add linux-health -- uvx linux-health-mcp`;
+or from a checkout: `claude mcp add linux-health -- uv --directory /path/to/linux-health-mcp run linux-health-mcp`.
+Releases: `docs/RELEASING.md` (PyPI via Trusted Publishing + the official MCP Registry, `server.json`).
 
 ## Kubernetes
 `./k8s/verify.sh` runs the suite and a fixture report as a hardened Job on a local one-node kind cluster (API server on

@@ -4,14 +4,34 @@ version = "0.1.0"
 description = "Read-only Linux health tools for AI agents (MCP), with fixture hosts, tests and a sandbox"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "afsarctg", email = "84567138+afsarctg@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
+keywords = ["mcp", "model-context-protocol", "linux", "monitoring", "health-check", "sre", "ai-agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Monitoring",
+    "Topic :: System :: Systems Administration",
+]
 dependencies = [
     "mcp>=2.3.0",
     "pydantic>=2.14.4",
 ]
+
+[project.urls]
+Homepage = "https://github.com/afsarctg/linux-health-mcp"
+Repository = "https://github.com/afsarctg/linux-health-mcp"
+Issues = "https://github.com/afsarctg/linux-health-mcp/issues"
+Changelog = "https://github.com/afsarctg/linux-health-mcp/releases"
 
 [project.scripts]
 linux-health-mcp = "linux_health_mcp:main"

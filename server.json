@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.afsarctg/linux-health-mcp",
+  "title": "Linux Health",
+  "description": "Read-only Linux health checks for AI agents: services, disk, memory, logs, with evidence.",
+  "repository": {
+    "url": "https://github.com/afsarctg/linux-health-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "linux-health-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "LHM_AUDIT",
+          "description": "Optional path of a JSONL audit log (every tool call and command; the server refuses to run if it cannot write it).",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "LHM_FIXTURE",
+          "description": "Optional fixture host directory to replay instead of the local host (testing and demos).",
+          "isRequired": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
