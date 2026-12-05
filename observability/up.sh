@@ -6,7 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source observability/lib.sh
 guard_cluster
-docker exec "$CLUSTER-control-plane" crictl images 2>/dev/null | grep -q 'linux-health-mcp.*k8s' \
+# capture first: `cmd | grep -q` under pipefail fails when grep exits early and cmd gets SIGPIPE (CI 47527644266)
+IMAGES=$(docker exec "$CLUSTER-control-plane" crictl images 2>/dev/null || true)
+grep -q 'linux-health-mcp.*k8s' <<<"$IMAGES" \
   || { echo "ABORT: image linux-health-mcp:k8s not loaded in the node. Run ./k8s/verify.sh first." >&2; exit 100; }
 
 echo "== namespace $NS (PSA restricted, quota, ingress policy)"

@@ -27,7 +27,8 @@ grep -q 'apiServerAddress: "127.0.0.1"' k8s/kind-config.yaml && grep -q 'apiServ
   || { echo "ABORT: k8s/kind-config.yaml must pin the API server to 127.0.0.1:16443" >&2; exit 100; }
 
 echo "== cluster"
-if "$KIND" get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+CLUSTERS=$("$KIND" get clusters 2>/dev/null || true)  # capture first: grep -q + pipefail can SIGPIPE
+if grep -qx "$CLUSTER" <<<"$CLUSTERS"; then
   echo "cluster $CLUSTER exists"
   "$KIND" export kubeconfig --name "$CLUSTER" >/dev/null 2>&1
 else
