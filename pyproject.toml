@@ -45,3 +45,7 @@ dev = [
     "anyio>=4.16.0",
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+# only the unit tests; infra/wif_cel_test.py is a standalone CEL check with its own deps (CI break 47559336156)
+testpaths = ["tests"]
