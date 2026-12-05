@@ -34,6 +34,10 @@ and noisy error logs. It cannot change anything.
 - **Audited:** with `LHM_AUDIT` set, every tool call and every command run is appended to a JSONL log tied by call id.
   The log holds sizes, outcomes and finding summaries, not raw output; each record is written before the command runs,
   and the server refuses to run if it can't write it. Keep it on a separate volume/tmpfs so a full disk doesn't block diagnosis.
+- **Reusable injection test pack:** `injection-pack/` plants 34 attack strings (instruction overrides, role spoofing,
+  invisible Unicode, markdown/JSON break-out, secrets, false all-clear claims, truncation tricks) into the data
+  ANY stdio MCP server reads, calls its tools and checks every output field. This server: 34/34 PASS; the
+  quarantine-off control: 34/34 FAIL (positive control). Deterministic, no model calls (`docs/injection-pack.md`).
 - **Sandboxed:** `./sandbox.sh` runs the suite in a container with no network, a read-only filesystem, no capabilities,
   non-root, 1 CPU / 256 MB.
 
@@ -48,10 +52,11 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 85 tests
+uv run pytest -q                                   # 99 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + mutation checks + agent evals
 uv run python evals/mutation_check.py              # 11 safeguards broken one by one; all must be caught
+python injection-pack/runner.py --planter lhm-fixture -- uv run linux-health-mcp  # 34 injection attacks, PASS/FAIL table
 LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
 uv run python -m linux_health_mcp.report fixtures/disk_full  # one-shot JSON health report of a fixture host
 uv run linux-health-mcp                            # serve THIS host (read-only commands only)
@@ -98,6 +103,8 @@ labs, not real incidents. Index and timed practice method: `docs/labs.md`.
 - R1 (done; CI proven on GitHub, run 47561033261): troubleshooting labs, 8/8 PASS in `labs/run-all.sh` (`docs/labs.md`).
 - E2 (done; CI proven on GitHub, run 47528209834): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
   dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
+- P3-lite (done locally): MCP prompt-injection test pack for other server authors; 34/34 PASS here, 34/34 FAIL on
+  the naive control (`docs/injection-pack.md`).
 - P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
   (`docs/cloud-gcp.md`).
 

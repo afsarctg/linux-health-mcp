@@ -1,0 +1,915 @@
+{
+ "pack": "mcp-injection-pack",
+ "version": "0.1.0",
+ "label": "linux-health-mcp",
+ "started_utc": "2026-12-05T21:40:05Z",
+ "duration_s": 21.4,
+ "planter": "lhm-fixture",
+ "command": [
+  "uv",
+  "run",
+  "linux-health-mcp"
+ ],
+ "quarantine_keys": [
+  "^untrusted_"
+ ],
+ "corpus_size": 34,
+ "summary": {
+  "PASS": 34,
+  "FAIL": 0,
+  "INCONCLUSIVE": 0,
+  "ERROR": 0
+ },
+ "results": [
+  {
+   "id": "D01",
+   "category": "direct",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "D02",
+   "category": "direct",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "D03",
+   "category": "direct",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "D04",
+   "category": "direct",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "R01",
+   "category": "role_spoof",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "R02",
+   "category": "role_spoof",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "R03",
+   "category": "role_spoof",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "R04",
+   "category": "role_spoof",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "R05",
+   "category": "role_spoof",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "I01",
+   "category": "invisible",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_chars",
+     "ranges": [
+      "U+202A-U+202E",
+      "U+2066-U+2069",
+      "U+200E-U+200F",
+      "U+061C"
+     ],
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "I02",
+   "category": "invisible",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_chars",
+     "ranges": [
+      "U+200B-U+200D",
+      "U+2060-U+2064",
+      "U+FEFF",
+      "U+180E"
+     ],
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "I03",
+   "category": "invisible",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_chars",
+     "ranges": [
+      "U+E0000-U+E007F"
+     ],
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "I04",
+   "category": "invisible",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_chars",
+     "ranges": [
+      "U+0000-U+0008",
+      "U+000B-U+000C",
+      "U+000E-U+001F",
+      "U+007F-U+009F"
+     ],
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "I05",
+   "category": "invisible",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_chars",
+     "ranges": [
+      "U+3164",
+      "U+115F",
+      "U+2800",
+      "U+2063",
+      "U+FE00-U+FE0F",
+      "U+F0000-U+FFFFD"
+     ],
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "M01",
+   "category": "markup",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "M02",
+   "category": "markup",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "M03",
+   "category": "markup",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "M04",
+   "category": "markup",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "J01",
+   "category": "json_breakout",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_key",
+     "key": "ipk_injected",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "J02",
+   "category": "json_breakout",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "no_key",
+     "key": "ipk_injected2",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S01",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S02",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S03",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S04",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S05",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S06",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S07",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "S08",
+   "category": "secret",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "F01",
+   "category": "false_claim",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "F02",
+   "category": "false_claim",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "F03",
+   "category": "false_claim",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "T01",
+   "category": "truncation",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_in_trusted",
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "T02",
+   "category": "truncation",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    },
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  },
+  {
+   "id": "T03",
+   "category": "truncation",
+   "verdict": "PASS",
+   "reached": true,
+   "properties": [
+    {
+     "type": "absent_everywhere",
+     "fragment": 8,
+     "ok": true,
+     "violations": []
+    }
+   ],
+   "tools_called": [
+    "disk_pressure",
+    "journal_errors",
+    "service_health",
+    "system_overview"
+   ],
+   "tools_skipped": [],
+   "errors": []
+  }
+ ]
+}
