@@ -1,0 +1,23 @@
+# Lab 07 (broken state): a Deployment references registry.k8s.io/pause:v3.10. The real tag is "3.10", without
+# the "v" prefix many projects use. The registry answers "not found", so the container never starts.
+# (pause is the tiny image Kubernetes uses for pod sandboxes; kind already has 3.10 on the node, so the fix
+# needs no download.)
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: lab-07}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: web
+          image: registry.k8s.io/pause:v3.10
+          imagePullPolicy: IfNotPresent
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 50m, memory: 32Mi}}

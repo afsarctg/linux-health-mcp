@@ -1,0 +1,97 @@
+# Lab 08 (broken state): every request to the pricing backend needs ~100 ms of CPU time. Its CPU limit is 50m,
+# i.e. 5 ms of CPU per 100 ms CFS period, so one request takes ~2 s of wall-clock time while the process sits
+# throttled. The frontend gives up after 1 s: users see timeouts, yet the backend is "Running", Ready, and never
+# restarts. The CPU work is measured in CPU time (time.process_time), so the result does not depend on how fast
+# the machine is, only on the limit.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: code, namespace: lab-08}
+data:
+  backend.py: |
+    import http.server, time
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/healthz":
+                self.send_response(200); self.end_headers(); return
+            start = time.process_time()
+            while time.process_time() - start < 0.1:   # 100 ms of CPU work per request
+                sum(i * i for i in range(1000))
+            self.send_response(200); self.end_headers(); self.wfile.write(b"price ok\n")
+        def log_message(self, *a): pass
+    print("pricing backend listening on 8080", flush=True)
+    http.server.HTTPServer(("", 8080), H).serve_forever()
+  frontend.py: |
+    import time, urllib.request
+    URL = "http://pricing.lab-08.svc.cluster.local/price"
+    while True:
+        t = time.monotonic()
+        try:
+            urllib.request.urlopen(URL, timeout=1).read()
+            print(f"ok {time.monotonic() - t:.2f}s", flush=True)
+        except Exception as e:
+            print(f"error: GET {URL} after {time.monotonic() - t:.2f}s: {e}", flush=True)
+        time.sleep(5)
+  probe.py: |
+    # python /lab/probe.py -> latency of one request with the frontend's 1 s timeout
+    import time, urllib.request
+    t = time.monotonic()
+    try:
+        urllib.request.urlopen("http://pricing.lab-08.svc.cluster.local/price", timeout=1).read()
+        print(f"ok {time.monotonic() - t:.2f}")
+    except Exception as e:
+        print(f"timeout {time.monotonic() - t:.2f} {e}")
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pricing, namespace: lab-08}
+spec:
+  selector: {app: pricing}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pricing, namespace: lab-08}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: pricing}}
+  template:
+    metadata: {labels: {app: pricing}}
+    spec:
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: pricing
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/backend.py]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5, timeoutSeconds: 3}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 50m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: code}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend, namespace: lab-08}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: frontend
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/frontend.py]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: code}}]

@@ -76,11 +76,18 @@ and unit-tests the rules with promtool (plus a mutation check). The same flow ru
 
 **Cloud (Google Cloud, Always Free):** `infra/` deploys the server to one `e2-micro` VM that health-checks itself every
 15 minutes (systemd timer, JSON report to a file and the journal). Terraform defines the setup, and a GitHub Actions
-workflow (not yet run on GitHub) applies it through Workload Identity Federation (no service-account keys, no
+workflow applies it (proven on GitHub 2026-12-06, run 47559361989) through Workload Identity Federation (no service-account keys, no
 repository secrets). The VM has no external IP and accepts ingress only from IAP on tcp/22. It installs only sha256-pinned wheels, through Private Google
 Access, and is covered by a USD 1 budget alert. `./infra/verify.sh` runs 16 checks (16/16 PASS on 2026-12-06), and
 `./infra/destroy.sh` tears everything down. See `docs/cloud-gcp.md` for the architecture, a cost table with cited
 prices ($0 expected) and a threat model.
+
+**Troubleshooting labs:** `labs/` holds 8 hands-on labs (crash loop from bad config, OOMKilled, volume full,
+DNS blocked by NetworkPolicy, missing egress rule, probe on the wrong port, wrong image tag, CPU throttling causing
+timeouts). Each breaks one thing in its own `lab-NN` namespace (Pod Security `restricted`, quota, limits) and walks
+through symptom, hypotheses, evidence commands, root cause, fix and prevention; `check.sh fault|fixed` measures the
+result. `./labs/run-all.sh` self-tests all of them (also weekly in `.github/workflows/labs.yml`). They are practice
+labs, not real incidents. Index and timed practice method: `docs/labs.md`.
 
 ## Roadmap
 - Week 2 (done): agent eval harness + local release gate; CI workflow ready for publication.
@@ -88,9 +95,10 @@ prices ($0 expected) and a threat model.
   control experiment (quarantine on vs off, 60 runs, two models, with a positive-control attack); case study `docs/case-study-agent-harness.md`.
 - Week 4 (done): run on Kubernetes, on kind instead of k3s (no systemd service, no system-wide install, removable
   with one command); hardened Job + `k8s/verify.sh` 10/10 checks, negative-tested (`docs/kubernetes.md`).
-- E2 (done locally; CI workflow not yet run on GitHub): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
+- R1 (done locally; CI workflow not yet run on GitHub): troubleshooting labs, 8/8 PASS in `labs/run-all.sh` (`docs/labs.md`).
+- E2 (done; CI proven on GitHub, run 47528209834): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
   dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
-- P2 (done locally; CI workflow not yet run on GitHub): Always Free GCP deploy with Terraform + WIF; verify 16/16
+- P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
   (`docs/cloud-gcp.md`).
 
 ## How this was built

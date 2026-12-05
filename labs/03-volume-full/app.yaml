@@ -1,0 +1,69 @@
+# Lab 03 (broken state): an app writes its log to a 16 MiB volume and never rotates it. When the volume is full,
+# every write fails with ENOSPC, the app reports itself unhealthy, and the Service stops sending it traffic.
+# The volume is a size-limited tmpfs (emptyDir medium: Memory + sizeLimit): the kubelet mounts it with size=16M,
+# so it fills deterministically without touching the node's real disk.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: logger-code, namespace: lab-03}
+data:
+  app.py: |
+    import http.server, os, threading, time
+    LOG, MAX = "/data/app.log", int(os.environ.get("MAX_LOG_BYTES", "0"))   # 0 = never rotate (the bug)
+    state = {"healthy": True}
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            code = 200 if state["healthy"] else 503
+            self.send_response(code); self.end_headers(); self.wfile.write(b"ok\n" if code == 200 else b"disk full\n")
+        def log_message(self, *a): pass
+    threading.Thread(target=http.server.HTTPServer(("", 8080), H).serve_forever, daemon=True).start()
+    print(f"logger started, MAX_LOG_BYTES={MAX}", flush=True)
+    chunk = (b"2026-01-01T00:00:00Z INFO request served path=/api/items status=200 bytes=512\n" * 1700)[:128 * 1024]
+    while True:
+        try:
+            if MAX and os.path.exists(LOG) and os.path.getsize(LOG) >= MAX:
+                os.replace(LOG, LOG + ".1")           # keep one rotated file: worst case 2 x MAX on disk
+            with open(LOG, "ab") as f:
+                f.write(chunk)
+            state["healthy"] = True
+            time.sleep(0.1)
+        except OSError as e:
+            state["healthy"] = False
+            print(f"error: write to {LOG} failed: {e}", flush=True)
+            time.sleep(5)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: logger, namespace: lab-03}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: logger}}
+  template:
+    metadata: {labels: {app: logger}}
+    spec:
+      terminationGracePeriodSeconds: 5   # python as PID 1 ignores SIGTERM; do not wait the default 30 s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: logger
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/app.py]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 3}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          # tmpfs pages are charged to this container's memory: the limit must cover sizeLimit + the process.
+          resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {cpu: 100m, memory: 96Mi}}
+          volumeMounts:
+            - {name: code, mountPath: /lab, readOnly: true}
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: code, configMap: {name: logger-code}}
+        - {name: data, emptyDir: {medium: Memory, sizeLimit: 16Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: logger, namespace: lab-03}
+spec:
+  selector: {app: logger}
+  ports: [{port: 80, targetPort: http}]

@@ -1,0 +1,50 @@
+# Lab 01 (broken state): an API whose listen port comes from a ConfigMap. Someone pasted "8080/tcp" (Docker port
+# notation) into LISTEN_PORT. The app cannot parse it and exits; Kubernetes restarts it with growing back-off.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: api-config, namespace: lab-01}
+data:
+  LISTEN_PORT: "8080/tcp"
+  LOG_LEVEL: info
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: api-code, namespace: lab-01}
+data:
+  app.py: |
+    import http.server, os
+    raw = os.environ["LISTEN_PORT"]
+    print(f"starting api, LISTEN_PORT={raw!r}", flush=True)
+    port = int(raw)                      # ValueError on anything that is not a plain number
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200); self.end_headers(); self.wfile.write(b"ok\n")
+        def log_message(self, *a): pass
+    print(f"listening on {port}", flush=True)
+    http.server.HTTPServer(("", port), H).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: lab-01}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      terminationGracePeriodSeconds: 5   # python as PID 1 ignores SIGTERM; do not wait the default 30 s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: api
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/app.py]
+          envFrom: [{configMapRef: {name: api-config}}]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {tcpSocket: {port: http}, periodSeconds: 3}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: api-code}}]

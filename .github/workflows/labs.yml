@@ -1,0 +1,64 @@
+# Troubleshooting labs on a throwaway kind cluster: k8s/verify.sh (creates the cluster, builds + loads the image),
+# then labs/run-all.sh (break -> check fault -> fix -> check fixed -> cleanup for every lab). The PASS/FAIL table is
+# uploaded as an artifact. Hardened: read-only token, actions pinned to full commit SHAs, no persisted git
+# credentials, tools downloaded at pinned versions and checked against pinned sha256 sums, timeout.
+name: labs
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * 2"   # weekly, Tuesday 03:41 UTC
+permissions:
+  contents: read
+concurrency:
+  group: labs-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail
+jobs:
+  labs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KIND_VERSION: v0.33.0
+      KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+      KUBECTL_VERSION: v1.37.3
+      KUBECTL_SHA256: 9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install kind, kubectl (pinned versions, sha256-verified)
+        run: |
+          mkdir -p "$HOME/.local/bin" /tmp/tools && cd /tmp/tools
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  kind" | sha256sum -c -
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  kubectl" | sha256sum -c -
+          install -m 0755 kind kubectl "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: k8s/verify.sh (creates the kind cluster, loads the image)
+        run: ./k8s/verify.sh > k8s-verify.txt 2>&1 || { cat k8s-verify.txt; exit 1; }
+
+      - name: labs/run-all.sh
+        run: RUN_OUT=labs-run.txt ./labs/run-all.sh
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          export KUBECONFIG="$HOME/.kube/kind-lhm.yaml"
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp > events.txt 2>&1 || true
+          tail -80 events.txt || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: labs-table
+          path: |
+            k8s-verify.txt
+            labs-run.txt
+          if-no-files-found: warn
+          retention-days: 30

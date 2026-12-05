@@ -1,0 +1,48 @@
+# Lab 06 (broken state): the web app listens on 8080, but its probe block was copied from another service and
+# still targets port 9000. Readiness never passes (the Service has no ready endpoints, so no traffic), and the
+# liveness probe makes the kubelet kill and restart a perfectly healthy process.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: web-code, namespace: lab-06}
+data:
+  app.py: |
+    import http.server
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200); self.end_headers(); self.wfile.write(b"web ok\n")
+        def log_message(self, *a): pass
+    print("web listening on 8080", flush=True)
+    http.server.HTTPServer(("", 8080), H).serve_forever()
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: lab-06}
+spec:
+  selector: {app: web}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: lab-06}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      terminationGracePeriodSeconds: 5   # python as PID 1 ignores SIGTERM; do not wait the default 30 s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: web
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/app.py]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: 9000}, periodSeconds: 3}
+          livenessProbe: {httpGet: {path: /healthz, port: 9000}, periodSeconds: 3, failureThreshold: 3}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: web-code}}]

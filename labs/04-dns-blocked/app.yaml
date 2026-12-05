@@ -1,0 +1,116 @@
+# Lab 04 (broken state): a namespace locked down with default-deny NetworkPolicies. The author allowed
+# client -> backend on TCP 8080 but forgot DNS: the client's egress to kube-dns (UDP/TCP 53) is denied too,
+# so every lookup of backend.lab-04.svc.cluster.local fails, although the backend itself is reachable.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: code, namespace: lab-04}
+data:
+  backend.py: |
+    import http.server
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200); self.end_headers(); self.wfile.write(b"backend ok\n")
+        def log_message(self, *a): pass
+    print("backend listening on 8080", flush=True)
+    http.server.HTTPServer(("", 8080), H).serve_forever()
+  client.py: |
+    import time, urllib.request
+    URL = "http://backend.lab-04.svc.cluster.local/"
+    while True:
+        try:
+            r = urllib.request.urlopen(URL, timeout=3)
+            print(f"ok {r.status} {URL}", flush=True)
+        except Exception as e:
+            print(f"error: GET {URL}: {e}", flush=True)
+        time.sleep(3)
+  probe.py: |
+    # Used by check.sh and by you: python /lab/probe.py <host> [<ip>]  -> DNS + HTTP by name (+ HTTP by IP)
+    import socket, sys, urllib.request
+    host = sys.argv[1]
+    try: print("DNS=ok", socket.getaddrinfo(host, 80, proto=socket.IPPROTO_TCP)[0][4][0])
+    except Exception as e: print("DNS=fail", e)
+    for target in [host] + sys.argv[2:]:
+        try: print(f"HTTP[{target}]=", urllib.request.urlopen(f"http://{target}/", timeout=3).status)
+        except Exception as e: print(f"HTTP[{target}]=fail", e)
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny-all, namespace: lab-04}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: backend-allow-from-client, namespace: lab-04}
+spec:
+  podSelector: {matchLabels: {app: backend}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: client}}}]
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: client-allow-to-backend, namespace: lab-04}
+spec:
+  podSelector: {matchLabels: {app: client}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: backend}}}]
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backend, namespace: lab-04}
+spec:
+  selector: {app: backend}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend, namespace: lab-04}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: backend}}
+  template:
+    metadata: {labels: {app: backend}}
+    spec:
+      terminationGracePeriodSeconds: 5   # python as PID 1 ignores SIGTERM; do not wait the default 30 s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: backend
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/backend.py]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {tcpSocket: {port: http}, periodSeconds: 3}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: code}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: client, namespace: lab-04}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: client}}
+  template:
+    metadata: {labels: {app: client}}
+    spec:
+      terminationGracePeriodSeconds: 5   # python as PID 1 ignores SIGTERM; do not wait the default 30 s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: client
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/client.py]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: code}}]

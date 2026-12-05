@@ -1,0 +1,41 @@
+# Lab 02 (broken state): a worker warms a 96 MiB in-memory cache at start, but its memory limit is 64Mi.
+# The kernel's OOM killer ends it inside the container's cgroup (exit 137, reason OOMKilled), again and again.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: worker-code, namespace: lab-02}
+data:
+  app.py: |
+    import os, time
+    target = int(os.environ.get("CACHE_MB", "96"))
+    cache = []
+    for mb in range(8, target + 1, 8):
+        cache.append(bytearray(8 * 1024 * 1024))   # bytearray pages are written (zeroed), so they really count
+        print(f"cache warm-up: {mb} MiB", flush=True)
+        time.sleep(0.2)
+    print(f"cache warm: {target} MiB, serving", flush=True)
+    while True:
+        time.sleep(3600)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker, namespace: lab-02}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata: {labels: {app: worker}}
+    spec:
+      terminationGracePeriodSeconds: 5   # python as PID 1 ignores SIGTERM; do not wait the default 30 s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: worker
+          image: linux-health-mcp:k8s
+          imagePullPolicy: Never
+          command: [python, /lab/app.py]
+          env: [{name: CACHE_MB, value: "96"}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: code, mountPath: /lab, readOnly: true}]
+      volumes: [{name: code, configMap: {name: worker-code}}]
