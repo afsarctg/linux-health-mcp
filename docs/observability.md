@@ -169,7 +169,9 @@ kubectl --context kind-lhm -n monitoring port-forward --address 127.0.0.1 svc/pr
    expression and extend `observability/tests/rules-test.yaml`, or explain why promtool cannot test it.
 
 ## What stays unproven
-- The GitHub Actions workflow was linted (`actionlint`) and every step was run locally against the existing cluster,
-  but it has not run on GitHub-hosted runners yet; image pull times and runner RAM there are unmeasured.
+- (Resolved 2026-12-05) The GitHub Actions workflow now passes on GitHub-hosted runners: run 47528209834,
+  k8s/verify.sh 10/10 and observability/verify.sh 16/16, ~9 min end to end. Runner RAM is still unmeasured.
+  Two CI-only bugs were found and fixed on the way: a `cmd | grep -q` false failure under pipefail (SIGPIPE) and a
+  transient 403 on a tool download (curl now retries).
 - Prometheus and Loki use emptyDir storage: data is lost when their pods restart (by design for a test bed).
 - The dashboard's panels were checked by API (provisioned, 9 panels, both datasources healthy); their rendering was not screenshot-tested.
