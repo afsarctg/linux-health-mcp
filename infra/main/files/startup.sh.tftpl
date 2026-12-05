@@ -1,0 +1,103 @@
+#!/bin/bash
+# Runs as root at every boot (Compute Engine startup script). Installs linux-health-mcp from hash-pinned wheels in the
+# project's artifacts bucket (reached through Private Google Access: this VM has no external IP and no internet
+# route), then installs a hardened systemd timer that writes /var/lib/lhm/report.json and logs to the journal.
+set -euo pipefail
+umask 022
+BUCKET="${bucket}"
+WHEELS="${wheels}"
+MD="http://metadata.google.internal/computeMetadata/v1"
+CACHE=/var/cache/lhm/wheels
+install -d -m 0755 /opt/lhm /opt/lhm/bin "$CACHE"
+
+cat > /opt/lhm/requirements.txt <<'LHM_REQ'
+${requirements}
+LHM_REQ
+cat > /opt/lhm/uv-requirements.txt <<'LHM_UVREQ'
+${uv_requirements}
+LHM_UVREQ
+cat > /opt/lhm/lhm_report.py <<'LHM_PY'
+${report_py}
+LHM_PY
+
+TOKEN=$(curl -fsS --retry 5 --retry-all-errors -H 'Metadata-Flavor: Google' "$MD/instance/service-accounts/default/token" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+for w in $WHEELS; do
+  curl -fsS --retry 5 --retry-all-errors -H "Authorization: Bearer $TOKEN" -o "$CACHE/$w" \
+    "https://storage.googleapis.com/storage/v1/b/$BUCKET/o/wheels%2F$w?alt=media"
+done
+unset TOKEN
+
+# uv itself: refuse the wheel unless its sha256 is one of the pinned hashes, then take the binary out of it.
+python3 -I - "$CACHE" /opt/lhm/uv-requirements.txt /opt/lhm/bin/uv <<'LHM_UV'
+import glob, hashlib, re, sys, zipfile
+cache, req, dest = sys.argv[1:]
+allowed = set(re.findall(r"sha256:([0-9a-f]{64})", open(req).read()))
+(whl,) = glob.glob(f"{cache}/uv-*.whl")
+digest = hashlib.sha256(open(whl, "rb").read()).hexdigest()
+if digest not in allowed:
+    sys.exit(f"uv wheel hash {digest} not pinned")
+with zipfile.ZipFile(whl) as z:
+    (member,) = [n for n in z.namelist() if n.endswith(".data/scripts/uv")]
+    open(dest, "wb").write(z.read(member))
+print(f"uv wheel sha256 ok: {digest}")
+LHM_UV
+chmod 0755 /opt/lhm/bin/uv
+
+export UV_CACHE_DIR=/var/cache/lhm/uv UV_NO_PROGRESS=1
+rm -rf /opt/lhm/venv
+/opt/lhm/bin/uv venv --quiet --python /usr/bin/python3 /opt/lhm/venv
+/opt/lhm/bin/uv pip install --quiet --python /opt/lhm/venv/bin/python --offline --no-index --find-links "$CACHE" \
+  --require-hashes -r /opt/lhm/requirements.txt
+/opt/lhm/venv/bin/python -I -c 'import importlib.metadata as m; print("linux-health-mcp", m.version("linux-health-mcp"))'
+
+id lhm >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin lhm
+
+cat > /etc/systemd/system/lhm-report.service <<'LHM_UNIT'
+[Unit]
+Description=linux-health-mcp: read-only health report of this host
+
+[Service]
+Type=oneshot
+User=lhm
+Group=lhm
+SupplementaryGroups=systemd-journal
+ExecStart=/opt/lhm/venv/bin/python -I /opt/lhm/lhm_report.py /var/lib/lhm/report.json
+StateDirectory=lhm
+StateDirectoryMode=0755
+UMask=0022
+TimeoutStartSec=120
+MemoryMax=256M
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+LHM_UNIT
+
+cat > /etc/systemd/system/lhm-report.timer <<'LHM_TIMER'
+[Unit]
+Description=Run the linux-health-mcp report every 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
+LHM_TIMER
+
+systemctl daemon-reload
+systemctl enable --now lhm-report.timer
+systemctl start lhm-report.service || echo "first report failed: see journalctl -u lhm-report.service"
+echo "lhm startup complete"

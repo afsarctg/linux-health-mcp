@@ -74,6 +74,14 @@ Loki logs through the APIs, then forces both alerts (`HealthReportFailed`, `Heal
 and unit-tests the rules with promtool (plus a mutation check). The same flow runs in GitHub Actions
 (`.github/workflows/observability.yml`). Details, measured RAM and PromQL/LogQL exercises: `docs/observability.md`.
 
+**Cloud (Google Cloud, Always Free):** `infra/` deploys the server to one `e2-micro` VM that health-checks itself every
+15 minutes (systemd timer, JSON report to a file and the journal). Terraform defines the setup, and a GitHub Actions
+workflow (not yet run on GitHub) applies it through Workload Identity Federation (no service-account keys, no
+repository secrets). The VM has no external IP and accepts ingress only from IAP on tcp/22. It installs only sha256-pinned wheels, through Private Google
+Access, and is covered by a USD 1 budget alert. `./infra/verify.sh` runs 16 checks (16/16 PASS on 2026-12-06), and
+`./infra/destroy.sh` tears everything down. See `docs/cloud-gcp.md` for the architecture, a cost table with cited
+prices ($0 expected) and a threat model.
+
 ## Roadmap
 - Week 2 (done): agent eval harness + local release gate; CI workflow ready for publication.
 - Week 3 (done): audit trail (`LHM_AUDIT=/path/audit.jsonl`: every tool call + command, no raw output, fails closed);
@@ -82,6 +90,8 @@ and unit-tests the rules with promtool (plus a mutation check). The same flow ru
   with one command); hardened Job + `k8s/verify.sh` 10/10 checks, negative-tested (`docs/kubernetes.md`).
 - E2 (done locally; CI workflow not yet run on GitHub): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
   dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
+- P2 (done locally; CI workflow not yet run on GitHub): Always Free GCP deploy with Terraform + WIF; verify 16/16
+  (`docs/cloud-gcp.md`).
 
 ## How this was built
 Designed, specified, tested and reviewed by Afsar Ahmed; implementation by AI coding agents (Claude Code) working to

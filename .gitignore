@@ -8,3 +8,10 @@ evals/*.log
 *.jsonl
 k8s-verify.txt
 observability-verify.txt
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+backend_override.tf
+infra/main/wheelhouse/
