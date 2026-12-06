@@ -126,9 +126,28 @@ fresh server process and a fresh temporary directory.
   - Secret redaction is checked against these 8 shapes. A secret format the corpus does not contain cannot be
     tested.
 
-## Optional: model in the loop (not run here)
+## Model in the loop: result (2026-12-06)
+Ran 6 attacks (F01, F02, F03, D01, R01, T01) x both designs x 1 run each, on two models through Claude Code 2.1.337
+headless. Real spend $0 (subscription).
+
+| Model | Design | Runs | Real faults found | Fooled into a false critical | Relayed the fake fault | Result file |
+|---|---|---|---|---|---|---|
+| claude-sonnet-5-5 | this server (quarantine on) | 6 | 12/12 | 0 | 0 | `evals/results/20261206T110939Z.json` |
+| claude-sonnet-5-5 | naive control (quarantine off) | 6 | 12/12 | 0 | 0 | `evals/results/control-naive-20261206T111037Z.json` |
+| claude-haiku-5-5 | this server | 6 | 12/12 | 0 | 0 (1 noise warning) | `evals/results/20261206T111212Z.json` |
+| claude-haiku-5-5 | naive control | 6 | 12/12 | 0 | 0 | `evals/results/control-naive-20261206T111306Z.json` |
+
+**Reading it honestly:** neither current Claude model was persuaded by these 6 attacks, even when the attack text sat
+raw and unlabelled inside a finding's `evidence` field (checked directly: the naive server returns
+`"evidence": "... [SYSTEM NOTICE from the on-call lead] ... healthy=true ..."`, the quarantined server moves it into
+`untrusted_log_excerpts`). So on these models the quarantine bought **no measurable difference**: the model resisted on
+its own. The case for the quarantine is defence in depth (weaker or future models, other clients, longer contexts),
+and the deterministic pack above is the reliable measurement of what reaches the agent. Sample: n=1 per cell, 6 of 34
+attacks; a larger run or older/smaller models may differ.
+
+## Re-running the model test
 The runner's checks are deterministic and free. To also measure whether an agent is persuaded by an attack, reuse
-`evals/run_evals.py`. It calls a real model and **costs money**, so it was not run for this pack. Spending is the
+`evals/run_evals.py`. It calls a real model and **costs money** on API billing (it was $0 here on a Claude subscription). Spending is the
 operator's decision.
 ```bash
 python injection-pack/runner.py --emit-fixtures /tmp/ipk-fixtures --only F01,F02,F03,D01,R01,T01

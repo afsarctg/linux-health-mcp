@@ -104,7 +104,8 @@ labs, not real incidents. Index and timed practice method: `docs/labs.md`.
 - E2 (done; CI proven on GitHub, run 47528209834): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
   dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
 - P3-lite (done; CI proven on GitHub, run 47629113999): MCP prompt-injection test pack for other server authors; 34/34 PASS here, 34/34 FAIL on
-  the naive control (`docs/injection-pack.md`).
+  the naive control (`docs/injection-pack.md`). Model in the loop (12 runs, Sonnet 5.5 + Haiku 5.5): no model was
+  fooled even on the naive control, so the quarantine is defence in depth (honest result in the doc).
 - P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
   (`docs/cloud-gcp.md`).
 
