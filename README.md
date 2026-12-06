@@ -103,7 +103,7 @@ labs, not real incidents. Index and timed practice method: `docs/labs.md`.
 - R1 (done; CI proven on GitHub, run 47561033261): troubleshooting labs, 8/8 PASS in `labs/run-all.sh` (`docs/labs.md`).
 - E2 (done; CI proven on GitHub, run 47528209834): observability: Prometheus, Loki, Alloy, Grafana on kind, SLO
   dashboard, 2 alert rules forced to fire and clear by `observability/verify.sh` (`docs/observability.md`).
-- P3-lite (done locally): MCP prompt-injection test pack for other server authors; 34/34 PASS here, 34/34 FAIL on
+- P3-lite (done; CI proven on GitHub, run 47629113999): MCP prompt-injection test pack for other server authors; 34/34 PASS here, 34/34 FAIL on
   the naive control (`docs/injection-pack.md`).
 - P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
   (`docs/cloud-gcp.md`).
