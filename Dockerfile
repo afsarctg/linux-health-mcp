@@ -9,6 +9,9 @@ COPY tests ./tests
 COPY fixtures ./fixtures
 COPY evals/run_evals.py evals/naive_server.py ./evals/
 COPY injection-pack ./injection-pack
+COPY action.yml ./
+COPY action ./action
+COPY .github/workflows ./.github/workflows
 ENV PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 UV_CACHE_DIR=/tmp/uv
 USER nobody
 CMD ["/app/.venv/bin/pytest", "-q", "-p", "no:cacheprovider"]

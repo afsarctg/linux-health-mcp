@@ -1,0 +1,120 @@
+# Dogfoods the reusable action (action.yml, docs/github-action.md) on this repo, in both modes, each with a
+# positive control: the action must PASS the real server and fixtures AND must report result=fail (not error,
+# not pass) on a known-bad input, so a green run proves it can detect, not just that it ran.
+# Deterministic, no secrets. Hardened like ci.yml: read-only token, actions pinned to full commit SHAs,
+# no persisted git credentials, job timeouts.
+name: action-selftest
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: action-selftest-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fixture gate on this repo's 8 fixture hosts (must pass)
+        id: good
+        uses: ./
+        with:
+          mode: fixtures
+          fixtures: fixtures
+
+      - name: Build a known-bad fixture set (an expected fault removed, an extra one added)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bad"
+          cp -r fixtures/disk_full "$RUNNER_TEMP/bad/false_alarm"
+          cp -r fixtures/healthy "$RUNNER_TEMP/bad/missed"
+          python3 - "$RUNNER_TEMP/bad" <<'EOF'
+          import json, sys, pathlib
+          bad = pathlib.Path(sys.argv[1])
+          fa = bad / "false_alarm" / "expected.json"
+          fa.write_text(json.dumps(json.loads(fa.read_text())[:1]))          # the /var inode warning is now unexpected
+          (bad / "missed" / "expected.json").write_text(json.dumps(
+              [{"tool": "disk_pressure", "severity": "critical", "contains": "/ space 99%"}]))  # healthy host: never found
+          EOF
+
+      - name: Positive control (must fail)
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          mode: fixtures
+          fixtures: ${{ runner.temp }}/bad
+          report: ${{ runner.temp }}/bad-report.json
+
+      - name: Assert outcomes
+        env:
+          GOOD: ${{ steps.good.outputs.result }}
+          BAD_OUTCOME: ${{ steps.bad.outcome }}
+          BAD: ${{ steps.bad.outputs.result }}
+          BAD_REPORT: ${{ steps.bad.outputs.report }}
+        run: |
+          echo "good=$GOOD bad=$BAD bad_outcome=$BAD_OUTCOME"
+          test "$GOOD" = pass
+          test "$BAD_OUTCOME" = failure
+          test "$BAD" = fail
+          python3 - "$BAD_REPORT" <<'EOF'
+          import json, sys
+          r = {s["name"]: s for s in json.load(open(sys.argv[1]))["scenarios"]}
+          assert len(r["false_alarm"]["false_alarms"]) == 1 and not r["false_alarm"]["missed"], r["false_alarm"]
+          assert len(r["missed"]["missed"]) == 1 and not r["missed"]["false_alarms"], r["missed"]
+          print("positive control caught: 1 false alarm, 1 missed fault")
+          EOF
+
+  injection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --no-dev
+
+      - name: 34-attack injection pack vs linux-health-mcp (must pass)
+        id: good
+        uses: ./
+        with:
+          mode: injection
+          planter: lhm-fixture
+          server-command: uv run --frozen --no-sync linux-health-mcp
+
+      - name: Positive control, the quarantine-off server (must fail)
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          mode: injection
+          planter: lhm-fixture
+          server-command: uv run --frozen --no-sync python evals/naive_server.py
+          report: ${{ runner.temp }}/naive-report.json
+
+      - name: Assert outcomes
+        env:
+          GOOD: ${{ steps.good.outputs.result }}
+          GOOD_SUMMARY: ${{ steps.good.outputs.summary }}
+          BAD_OUTCOME: ${{ steps.bad.outcome }}
+          BAD: ${{ steps.bad.outputs.result }}
+          BAD_SUMMARY: ${{ steps.bad.outputs.summary }}
+        run: |
+          echo "good=$GOOD ($GOOD_SUMMARY)"
+          echo "bad=$BAD outcome=$BAD_OUTCOME ($BAD_SUMMARY)"
+          test "$GOOD" = pass
+          test "$GOOD_SUMMARY" = "injection: PASS PASS=34 FAIL=0 INCONCLUSIVE=0 ERROR=0"
+          test "$BAD_OUTCOME" = failure
+          test "$BAD" = fail
+          test "$BAD_SUMMARY" = "injection: FAIL PASS=0 FAIL=34 INCONCLUSIVE=0 ERROR=0"

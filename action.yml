@@ -1,0 +1,131 @@
+# Reusable GitHub Action: deterministic MCP checks with no model calls and no secrets. Docs: docs/github-action.md.
+# Hardened like ci.yml: the one third-party action is pinned to a full commit SHA, inputs reach the script only
+# through environment variables (never interpolated into shell code), and the run has a hard time limit.
+# Composite actions cannot set permissions or job timeouts: the caller's job does (see the docs for the YAML).
+name: linux-health-mcp checks
+description: >-
+  Deterministic MCP checks, no model calls, no secrets: a fixture-host gate for linux-health-mcp, or a 34-attack
+  prompt-injection pack run against any stdio MCP server.
+author: afsarctg
+branding:
+  icon: shield
+  color: blue
+inputs:
+  mode:
+    description: "fixtures (run linux-health-mcp on your fixture hosts) or injection (attack your stdio MCP server)"
+    required: true
+  fixtures:
+    description: "fixtures mode: a fixture host directory (with expected.json) or a directory of them"
+    required: false
+    default: ""
+  server-command:
+    description: "injection mode: the command that starts your stdio MCP server; placeholders {file} {workdir} {fixture}"
+    required: false
+    default: ""
+  planter:
+    description: "injection mode: where attacks are planted: file (25 lines in {file}), lhm-fixture, or path.py:function"
+    required: false
+    default: "file"
+  env:
+    description: "injection mode: extra server environment, one KEY=VALUE per line (placeholders allowed)"
+    required: false
+    default: ""
+  calls:
+    description: "injection mode: arguments for tools with required parameters, one TOOL=JSON per line"
+    required: false
+    default: ""
+  quarantine-keys:
+    description: "injection mode: regexes of dict keys your server uses to label untrusted data, one per line (default ^untrusted_)"
+    required: false
+    default: ""
+  only:
+    description: "injection mode: comma-separated attack ids or categories (default: all 34)"
+    required: false
+    default: ""
+  tools:
+    description: "injection mode: comma-separated tool names to call (default: every tool without required arguments)"
+    required: false
+    default: ""
+  jobs:
+    description: "injection mode: attacks run in parallel"
+    required: false
+    default: "4"
+  request-timeout:
+    description: "injection mode: seconds to wait for each MCP response"
+    required: false
+    default: "30"
+  working-directory:
+    description: "directory the checks run in; relative paths (fixtures, report, custom planter) start here"
+    required: false
+    default: "."
+  report:
+    description: "path of the JSON report (default: $RUNNER_TEMP/linux-health-mcp-action/report.json)"
+    required: false
+    default: ""
+  timeout-minutes:
+    description: "hard limit for the whole check; the step fails when it is reached"
+    required: false
+    default: "10"
+outputs:
+  result:
+    description: "pass, fail, inconclusive (injection: your server never returned the planted data) or error"
+    value: ${{ steps.run.outputs.result }}
+  report:
+    description: "absolute path of the JSON report"
+    value: ${{ steps.run.outputs.report }}
+  summary:
+    description: "one-line summary, e.g. 'injection: PASS PASS=34 FAIL=0 INCONCLUSIVE=0 ERROR=0'"
+    value: ${{ steps.run.outputs.summary }}
+runs:
+  using: composite
+  steps:
+    - name: Set up uv (fixtures mode only)
+      if: inputs.mode == 'fixtures'
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    - id: run
+      name: Run linux-health-mcp checks
+      shell: bash
+      env:
+        LHMACTION_PATH: ${{ github.action_path }}
+        LHMACTION_VENV: ${{ runner.temp }}/linux-health-mcp-action-venv
+        LHMACTION_MODE: ${{ inputs.mode }}
+        LHMACTION_FIXTURES: ${{ inputs.fixtures }}
+        LHMACTION_SERVER_COMMAND: ${{ inputs.server-command }}
+        LHMACTION_PLANTER: ${{ inputs.planter }}
+        LHMACTION_ENV: ${{ inputs.env }}
+        LHMACTION_CALLS: ${{ inputs.calls }}
+        LHMACTION_QUARANTINE_KEYS: ${{ inputs.quarantine-keys }}
+        LHMACTION_ONLY: ${{ inputs.only }}
+        LHMACTION_TOOLS: ${{ inputs.tools }}
+        LHMACTION_JOBS: ${{ inputs.jobs }}
+        LHMACTION_REQUEST_TIMEOUT: ${{ inputs.request-timeout }}
+        LHMACTION_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        LHMACTION_REPORT: ${{ inputs.report }}
+        LHMACTION_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$LHMACTION_TIMEOUT_MINUTES" =~ ^[1-9][0-9]{0,2}$ ]]; then
+          echo "::error title=linux-health-mcp action::timeout-minutes must be a whole number from 1 to 999"
+          echo "result=error" >> "$GITHUB_OUTPUT"
+          exit 3
+        fi
+        entry="$LHMACTION_PATH/action/run_action.py"
+        rc=0
+        case "$LHMACTION_MODE" in
+          fixtures)
+            # package + pinned deps from the action's own uv.lock, in a venv outside the caller's checkout
+            UV_PROJECT_ENVIRONMENT="$LHMACTION_VENV" timeout "${LHMACTION_TIMEOUT_MINUTES}m" \
+              uv run --project "$LHMACTION_PATH" --frozen --no-dev --quiet python "$entry" || rc=$? ;;
+          injection)
+            # standard library only; the caller's python3, so the server under test sees the caller's environment
+            timeout "${LHMACTION_TIMEOUT_MINUTES}m" python3 "$entry" || rc=$? ;;
+          *)
+            echo "::error title=linux-health-mcp action::mode must be fixtures or injection"
+            rc=3 ;;
+        esac
+        if [ "$rc" -eq 124 ]; then
+          echo "::error title=linux-health-mcp action::timed out after ${LHMACTION_TIMEOUT_MINUTES} minutes"
+        fi
+        # fail closed: a run that died before reporting (timeout, uv/python missing) still says result=error
+        grep -q '^result=' "$GITHUB_OUTPUT" || echo "result=error" >> "$GITHUB_OUTPUT"
+        exit "$rc"

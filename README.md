@@ -38,6 +38,10 @@ and noisy error logs. It cannot change anything.
   invisible Unicode, markdown/JSON break-out, secrets, false all-clear claims, truncation tricks) into the data
   ANY stdio MCP server reads, calls its tools and checks every output field. This server: 34/34 PASS; the
   quarantine-off control: 34/34 FAIL (positive control). Deterministic, no model calls (`docs/injection-pack.md`).
+- **One step in your CI:** `action.yml` is a reusable GitHub Action. `mode: injection` runs the 34-attack pack
+  against your own stdio MCP server; `mode: fixtures` runs this server on your fixture hosts and fails on any missed
+  fault or false alarm. No model calls, no secrets; dogfooded with must-fail positive controls in
+  `.github/workflows/action-selftest.yml` (`docs/github-action.md`).
 - **Sandboxed:** `./sandbox.sh` runs the suite in a container with no network, a read-only filesystem, no capabilities,
   non-root, 1 CPU / 256 MB.
 
@@ -52,7 +56,7 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 99 tests
+uv run pytest -q                                   # 130 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + mutation checks + agent evals
 uv run python evals/mutation_check.py              # 11 safeguards broken one by one; all must be caught
@@ -106,6 +110,8 @@ labs, not real incidents. Index and timed practice method: `docs/labs.md`.
 - P3-lite (done; CI proven on GitHub, run 47629113999): MCP prompt-injection test pack for other server authors; 34/34 PASS here, 34/34 FAIL on
   the naive control (`docs/injection-pack.md`). Model in the loop (12 runs, Sonnet 5.5 + Haiku 5.5): no model was
   fooled even on the naive control, so the quarantine is defence in depth (honest result in the doc).
+- G1 (built, not yet run on GitHub): reusable GitHub Action, `action.yml`, for the injection pack and the fixture
+  gate; 31 local tests, dogfood workflow `action-selftest.yml` (`docs/github-action.md`).
 - P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
   (`docs/cloud-gcp.md`).
 

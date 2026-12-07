@@ -44,6 +44,7 @@ build-backend = "uv_build"
 dev = [
     "anyio>=4.16.0",
     "pytest>=9.2.0",
+    "pyyaml>=6.0",
 ]
 
 [tool.pytest.ini_options]
