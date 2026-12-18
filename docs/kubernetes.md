@@ -43,7 +43,7 @@ inspects the node it runs on.
 | `seccompProfile` | `RuntimeDefault` | the container runtime's syscall filter blocks rarely needed, risky syscalls |
 | `privileged` | `false` | full access to host devices; PSA `restricted` rejects it anyway |
 | `resources.limits` | 250m CPU / 256Mi | a runaway process starving the node (killed at the memory limit) |
-| `activeDeadlineSeconds` / `backoffLimit` | 900 / 0 | a hung or crash-looping Job running forever |
+| `activeDeadlineSeconds` / `backoffLimit` | 1800 / 0 | a hung or crash-looping Job running forever |
 | `automountServiceAccountToken` | `false` | a compromised pod reading a token and calling the Kubernetes API |
 | `enableServiceLinks` | `false` | leaking other services' addresses into the environment |
 
