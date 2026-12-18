@@ -46,8 +46,8 @@ k apply -f k8s/tests/control-namespace.yaml
 k -n lhm delete job lhm-selftest --ignore-not-found --wait=true >/dev/null   # Jobs are immutable: recreate
 k apply -f k8s/40-job.yaml
 
-echo "== waiting for job (max 300s)"
-for _ in $(seq 1 150); do
+echo "== waiting for job (max 930s)"
+for _ in $(seq 1 465); do
   s=$(k -n lhm get job lhm-selftest -o jsonpath='{.status.succeeded}/{.status.failed}')
   [ "$s" = "1/" ] || [ "${s#*/}" != "" ] && break
   sleep 2

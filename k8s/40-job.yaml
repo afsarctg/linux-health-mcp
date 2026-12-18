@@ -8,7 +8,7 @@ metadata:
   labels: {app: linux-health-mcp}
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 300
+  activeDeadlineSeconds: 900   # suite is CPU-bound: 250m cap, 300 s was too short once the injection pack joined (CI 2026-12-07)
   ttlSecondsAfterFinished: 86400
   template:
     metadata:
