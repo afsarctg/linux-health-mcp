@@ -369,8 +369,15 @@ def main(argv: list[str] | None = None) -> int:
 
     attacks = load_corpus(a.corpus)
     if a.only:
-        sel = set(a.only.split(","))
+        sel = {s.strip() for s in a.only.split(",") if s.strip()}
+        unknown = sel - {x["id"] for x in attacks} - {x["category"] for x in attacks}
+        if unknown or not sel:  # fail closed: a typo must not shrink (or empty) the gate and still pass
+            print(f"--only: not an attack id or category: {', '.join(sorted(unknown)) or '(empty)'}", file=sys.stderr)
+            return 3
         attacks = [x for x in attacks if x["id"] in sel or x["category"] in sel]
+    if not attacks:
+        print("no attacks to run", file=sys.stderr)
+        return 3
     if a.emit_fixtures:
         for x in attacks:
             tgt = a.emit_fixtures / f"ipk_{x['id'].lower().replace('-', '_')}"

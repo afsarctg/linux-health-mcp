@@ -126,14 +126,14 @@ def injection_argv(env: dict, report_path: Path) -> list[str]:
     argv = ["--planter", env.get("LHMACTION_PLANTER") or "file", "--json", str(report_path),
             "--jobs", env.get("LHMACTION_JOBS") or "4", "--timeout", env.get("LHMACTION_REQUEST_TIMEOUT") or "30",
             "--label", "github-action"]
-    for item in lines(env.get("LHMACTION_ENV")):
+    # Malformed entries are reported by position only: the text may be part of a secret the log masker cannot match.
+    for i, item in enumerate(lines(env.get("LHMACTION_ENV")), 1):
         if "=" not in item:
-            raise ConfigError(f"env entry must be KEY=VALUE: {item.split('=')[0][:40]!r}")
+            raise ConfigError(f"env entry {i} must be KEY=VALUE on one line (multi-line values are not supported)")
         argv += ["--env", item]
-    for item in lines(env.get("LHMACTION_CALLS")):
-        tool, sep, args = item.partition("=")
-        if not sep:
-            raise ConfigError(f"calls entry must be TOOL=JSON: {tool[:40]!r}")
+    for i, item in enumerate(lines(env.get("LHMACTION_CALLS")), 1):
+        if "=" not in item:
+            raise ConfigError(f"calls entry {i} must be TOOL=JSON")
         argv += ["--call", item]
     for q in lines(env.get("LHMACTION_QUARANTINE_KEYS")):
         argv += ["--quarantine-key", q]
@@ -149,6 +149,8 @@ def run_injection(env: dict, report_path: Path) -> tuple[int, dict]:
     if not report_path.is_file():
         raise ConfigError("the injection runner wrote no report")
     rep = json.loads(report_path.read_text(encoding="utf-8"))
+    if not rep.get("results"):  # fail closed: a gate that checked nothing must not report success
+        raise ConfigError("the injection runner ran no attacks")
     return code, rep
 
 

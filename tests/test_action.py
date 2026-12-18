@@ -124,6 +124,27 @@ def test_injection_mode_server_that_never_starts_is_error_not_pass(tmp_path):
     assert code == 3 and out["result"] == "error" and rep["summary"]["ERROR"] == 1
 
 
+@pytest.mark.parametrize("only", ["nope", "D01,typo", ","])
+def test_injection_mode_unknown_attack_filter_fails_closed(tmp_path, only):
+    code, out, rep = run(tmp_path, mode="injection", server_command=LHM, planter="lhm-fixture", only=only)
+    assert code == 3 and out["result"] == "error" and rep is None
+
+
+def test_injection_mode_report_without_results_fails_closed(tmp_path, monkeypatch):
+    def empty(argv):
+        Path(argv[argv.index("--json") + 1]).write_text(json.dumps({"summary": {"PASS": 0}, "results": []}))
+        return 0
+    monkeypatch.setattr(act, "load_runner", lambda: type("R", (), {"main": staticmethod(empty)}))
+    code, out, _ = run(tmp_path, mode="injection", server_command="x")
+    assert code == 3 and out["result"] == "error"
+
+
+@pytest.mark.parametrize("key", ["env", "calls"])
+def test_malformed_entries_never_reach_the_log(tmp_path, capsys, key):
+    code, _, _ = run(tmp_path, mode="injection", server_command="x", **{key: "A=1\nhunter2-secret-tail"})
+    assert code == 3 and "hunter2" not in capsys.readouterr().out + (tmp_path / "gh_summary").read_text()
+
+
 def test_injection_mode_does_not_read_a_stale_report(tmp_path, monkeypatch):
     stale = tmp_path / "stale.json"
     stale.write_text(json.dumps({"summary": {"PASS": 34}, "results": []}))

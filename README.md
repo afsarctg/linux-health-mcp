@@ -56,7 +56,7 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 130 tests
+uv run pytest -q                                   # 136 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + mutation checks + agent evals
 uv run python evals/mutation_check.py              # 11 safeguards broken one by one; all must be caught
@@ -111,7 +111,7 @@ labs, not real incidents. Index and timed practice method: `docs/labs.md`.
   the naive control (`docs/injection-pack.md`). Model in the loop (12 runs, Sonnet 5.5 + Haiku 5.5): no model was
   fooled even on the naive control, so the quarantine is defence in depth (honest result in the doc).
 - G1 (built, not yet run on GitHub): reusable GitHub Action, `action.yml`, for the injection pack and the fixture
-  gate; 31 local tests, dogfood workflow `action-selftest.yml` (`docs/github-action.md`).
+  gate; 37 local tests, dogfood workflow `action-selftest.yml` (`docs/github-action.md`).
 - P2 (done; deploy proven on GitHub, run 47559361989): Always Free GCP deploy with Terraform + WIF; verify 16/16
   (`docs/cloud-gcp.md`).
 
