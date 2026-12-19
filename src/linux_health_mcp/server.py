@@ -124,6 +124,8 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
             out.unavailable.append(Unavailable(command="loadavg", reason=la.error))
         if npr.ok and npr.stdout.strip().isdigit():
             out.cpus = int(npr.stdout.strip())
+        else:  # without the CPU count the overload check cannot run
+            out.unavailable.append(Unavailable(command="nproc", reason="no CPU count" if npr.ok else npr.error))
         if mi.ok:
             m = parsers.parse_meminfo(mi.stdout)
             if "MemTotal" in m and "MemAvailable" in m:

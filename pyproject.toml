@@ -1,6 +1,6 @@
 [project]
 name = "linux-health-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "Read-only Linux health tools for AI agents (MCP), with fixture hosts, tests and a sandbox"
 readme = "README.md"
 license = "MIT"

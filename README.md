@@ -56,7 +56,7 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 147 tests
+uv run pytest -q                                   # 148 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + mutation checks + agent evals
 uv run python evals/mutation_check.py              # 12 safeguards broken one by one; all must be caught

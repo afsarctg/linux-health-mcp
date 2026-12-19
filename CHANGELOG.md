@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-19)
 ### Fixed
 - False all-clear: `journalctl` succeeds, with only a warning, when there are no journal files or when the user may not read
   the system journal. `journal_errors` and `service_health` dropped that warning and reported no errors. Every tool now
   lists such a result under `unavailable`. Lines that could be read are still reported.
+- `system_overview` now reports a missing CPU count, because the overload check cannot run without it.
 
-147 tests.
+148 tests.
 
 ## 0.2.0 (2026-12-18)
 The Python package code is unchanged from 0.1.0. This release adds the tools built around it and refreshes the PyPI page.

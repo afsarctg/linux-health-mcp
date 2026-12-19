@@ -66,3 +66,14 @@ def test_the_executor_keeps_the_warning(monkeypatch):
     monkeypatch.setattr("linux_health_mcp.executor.argv_for", lambda key: ("sh", "-c", script))
     result = LocalExecutor().run("journal_errors_1h")
     assert result.ok and result.error == NO_FILES
+
+
+@pytest.mark.anyio
+async def test_a_missing_cpu_count_is_reported_because_the_overload_check_is_skipped():
+    class NoCpuCount(Stub):
+        def run(self, key: str) -> CommandResult:
+            return CommandResult(key, False, "", "nproc not found on this host") if key == "nproc" else super().run(key)
+
+    async with Client(build_server(NoCpuCount("", "")), raise_exceptions=True) as c:
+        data = (await c.call_tool("system_overview", {})).structured_content
+    assert [u["command"] for u in data["unavailable"]] == ["nproc"]
