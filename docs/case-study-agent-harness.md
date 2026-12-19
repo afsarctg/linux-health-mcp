@@ -61,7 +61,7 @@ Two scorer bugs surfaced only when I read the flagged runs: a healthy-but-for-in
 cases, and re-scored the saved reports. The agents' raw reports are unchanged and kept in the results files.
 
 ## The gate has to be able to fail
-A check that always passes measures nothing. `evals/mutation_check.py` breaks 11 safeguards one at a time in a throwaway
+A check that always passes measures nothing. `evals/mutation_check.py` breaks 12 safeguards one at a time in a throwaway
 copy (threshold raised, allowlist bypassed in either executor, redaction off, invisible-character filter off, real names
 shown in findings, audit failure ignored, audit written after the command, failed services hidden, raw log text in
 findings). It first checks that the unbroken suite is green, and it rejects failures caused by the mutation itself

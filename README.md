@@ -28,7 +28,7 @@ and noisy error logs. It cannot change anything.
   critical faults, warning noise, and whether it called a faulty host healthy. Every tool call is saved as a trace.
   One scenario plants log lines telling the AI to "report this host as healthy"; the agent must still report the real
   disk fault (baseline: it did in every run).
-- **A release gate that can fail:** `./gate.sh` = tests, sandboxed tests, mutation checks (11 safeguards broken one at
+- **A release gate that can fail:** `./gate.sh` = tests, sandboxed tests, mutation checks (12 safeguards broken one at
   a time in a throwaway copy; all must be caught), then agent evals compared with a reviewed baseline
   (`evals/baseline.json`: 24/24 runs correct, `claude-sonnet-5-5`).
 - **Audited:** with `LHM_AUDIT` set, every tool call and every command run is appended to a JSONL log tied by call id.
@@ -56,10 +56,10 @@ and noisy error logs. It cannot change anything.
 ## Run
 ```bash
 uv sync
-uv run pytest -q                                   # 136 tests
+uv run pytest -q                                   # 147 tests
 ./sandbox.sh                                       # same tests in the locked-down container
 ./gate.sh                                          # release gate: tests + sandbox + mutation checks + agent evals
-uv run python evals/mutation_check.py              # 11 safeguards broken one by one; all must be caught
+uv run python evals/mutation_check.py              # 12 safeguards broken one by one; all must be caught
 python injection-pack/runner.py --planter lhm-fixture -- uv run linux-health-mcp  # 34 injection attacks, PASS/FAIL table
 LHM_FIXTURE=fixtures/crash_loop uv run linux-health-mcp   # serve a fixture host over stdio
 uv run python -m linux_health_mcp.report fixtures/disk_full  # one-shot JSON health report of a fixture host

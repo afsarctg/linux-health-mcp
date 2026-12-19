@@ -40,6 +40,8 @@ MUTATIONS = [
      '        self.log.write({"event": "command_start", "call_id": _current_call.get(), "key": key})', "        pass"),
     ("failed units hidden from the agent", "src/linux_health_mcp/server.py",
      "            out.failed_units = [safe_name(u, 80) for u in parsers.parse_failed_units(fu.stdout)]", "            out.failed_units = []"),
+    ("command warnings dropped (false all-clear)", "src/linux_health_mcp/server.py",
+     "        if r.ok and r.error:", "        if False:"),
     ("raw log text put into findings", "src/linux_health_mcp/server.py",
      "    _quarantine_logs: bool = True", "    _quarantine_logs: bool = False"),
 ]

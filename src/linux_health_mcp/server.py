@@ -17,7 +17,7 @@ import functools
 from importlib.metadata import PackageNotFoundError, version as _pkg_version
 
 from .audit import AuditingExecutor, AuditLog, ToolCall, audit_from_env
-from .executor import Executor, executor_from_env
+from .executor import CommandResult, Executor, executor_from_env
 
 Severity = Literal["info", "warning", "critical"]
 
@@ -79,6 +79,18 @@ class JournalErrors(BaseModel):
     unavailable: list[Unavailable] = []
 
 
+def note_warnings(out, *results: CommandResult) -> None:
+    """A command can succeed and still warn that it could not see everything: journalctl exits 0 when there are no
+    journal files or the user may not read the system journal. Say so, or "0 errors" reads as a false all-clear.
+    The warning text itself is not repeated, because it can contain names from the host."""
+    for r in results:
+        if r.ok and r.error:
+            reason = "the command also printed a warning, so this result may be incomplete; do not read it as all clear"
+            if r.key.startswith("journal"):
+                reason += ". Check that journal files exist and that this user may read the system journal"
+            out.unavailable.append(Unavailable(command=r.key, reason=reason))
+
+
 def build_server(executor: Executor | None = None, audit: AuditLog | None = None, *,
                  _quarantine_logs: bool = True) -> MCPServer:
     """Build the server. `_quarantine_logs=False` exists ONLY for the eval control experiment
@@ -105,6 +117,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         """Load average, CPU count and memory availability, with findings for overload or low memory."""
         out = SystemOverview()
         la, mi, npr = ex.run("loadavg"), ex.run("meminfo"), ex.run("nproc")
+        note_warnings(out, la, mi, npr)
         if la.ok:
             out.load_1m, _, out.load_15m = parsers.parse_loadavg(la.stdout)
         else:
@@ -138,6 +151,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         out = DiskPressure()
         for key, kind in (("df_blocks", "space"), ("df_inodes", "inodes")):
             r = ex.run(key)
+            note_warnings(out, r)
             if not r.ok:
                 out.unavailable.append(Unavailable(command=key, reason=r.error))
                 continue
@@ -159,6 +173,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         """Failed systemd units and units restarting repeatedly in the last hour (crash loops)."""
         out = ServiceHealth()
         fu = ex.run("failed_units")
+        note_warnings(out, fu)
         if fu.ok:
             out.failed_units = [safe_name(u, 80) for u in parsers.parse_failed_units(fu.stdout)]
             for u in out.failed_units:
@@ -167,6 +182,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         else:
             out.unavailable.append(Unavailable(command="failed_units", reason=fu.error))
         j = ex.run("journal_pid1_1h")
+        note_warnings(out, j)
         if j.ok:
             for i, (u, n) in enumerate(parsers.parse_restarts(j.stdout).items(), 1):
                 key = safe_name(u, 80)
@@ -188,6 +204,7 @@ def build_server(executor: Executor | None = None, audit: AuditLog | None = None
         """Error-priority journal lines from the last hour, grouped by source, with one sample each."""
         out = JournalErrors()
         r = ex.run("journal_errors_1h")
+        note_warnings(out, r)
         if not r.ok:
             out.unavailable.append(Unavailable(command="journal_errors_1h", reason=r.error))
             return out
